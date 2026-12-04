@@ -25,9 +25,7 @@ The commands `review-loop` runs before every commit; all must pass. Default: the
 
 Run on Java 8, because the Gradle 4.6 wrapper does not run on newer Java:
 
-- `JAVA_HOME=$(/usr/libexec/java_home -v 1.8) ./gradlew --no-daemon :cotta:test :cotta-asserts:test :cotta-testbase:test`
-
-The `cotta-ftp` tests are left out: they fail on master too, because their test FTP server on port 8021 closes the connection during setup. Run them when a change touches `ftp/`, and expect those failures until that is fixed.
+- `JAVA_HOME=$(/usr/libexec/java_home -v 1.8) ./gradlew --no-daemon :cotta:test :cotta-asserts:test :cotta-testbase:test :cotta-ftp:test`
 
 ## Sensitive data
 
