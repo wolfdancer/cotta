@@ -20,7 +20,7 @@ subprojects {
   }
 
   dependencies {
-    testCompile 'junit:junit:4.11+', project(':cotta-testbase')
+    testCompile 'junit:junit:4.13.2', project(':cotta-testbase')
   }
 
   // Code coverage: `jacocoTestReport` writes HTML and XML reports

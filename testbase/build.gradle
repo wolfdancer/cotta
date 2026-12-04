@@ -17,8 +17,8 @@ sourceSets {
 
 dependencies {
     compile project(':cotta-asserts')
-    implementation 'junit:junit:4.11+'
-    implementation 'org.jmock:jmock:2.6.0'
+    implementation 'junit:junit:4.13.2'
+    implementation 'org.jmock:jmock:2.13.1'
 }
 
 test {
