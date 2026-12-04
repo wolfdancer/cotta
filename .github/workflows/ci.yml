@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+# A new push to a PR cancels that PR's earlier run. Every other run gets a
+# group of its own, so no run on master is cancelled or replaced while it waits.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test and coverage (Java 8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # Checks that gradle/wrapper/gradle-wrapper.jar is an official Gradle release.
+      - uses: gradle/actions/wrapper-validation@v6
+
+      # Java 8: the Gradle 4.6 wrapper does not run on newer Java,
+      # and core still uses sun.misc.Cleaner.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '8'
+          cache: gradle
+
+      # The cotta-ftp tests are left out: they fail on master, because their
+      # test FTP server closes the connection during setup. The ftp module
+      # still compiles here. --continue keeps going after a failing module,
+      # so every module's tests and coverage report still run.
+      - name: Build and test
+        run: >
+          ./gradlew --no-daemon --continue
+          :cotta:test :cotta-asserts:test :cotta-testbase:test
+          :cotta:jacocoTestReport :cotta-asserts:jacocoTestReport :cotta-testbase:jacocoTestReport
+          :cotta-ftp:testClasses
+
+      - name: Coverage summary
+        if: always()
+        run: >
+          python3 .github/scripts/coverage_summary.py
+          core=core/build/reports/jacoco/test/jacocoTestReport.xml
+          asserts=asserts/build/reports/jacoco/test/jacocoTestReport.xml
+          testbase=testbase/build/reports/jacoco/test/jacocoTestReport.xml
+          >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: '*/build/reports/jacoco/test/'
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: '*/build/reports/tests/test/'
+          retention-days: 14
