@@ -131,6 +131,12 @@ public class TPathTest extends TestCase {
     ensure.that(path.join(relative)).eq(TPath.parse("../"));
   }
 
+  public void testKeepAllParentReferencesWhenRelativePathGoesAboveItsStart() throws Exception {
+    TPath current = TPath.parse(".");
+    ensure.that(current.join(TPath.parse("../../x"))).eq(TPath.parse("../../x"));
+    ensure.that(TPath.parse("one").join(TPath.parse("../../../x"))).eq(TPath.parse("../../x"));
+  }
+
   public void testAppendAnotherPath() throws Exception {
     TPath pathOne = TPath.parse("/one/two");
     TPath pathTwo = TPath.parse("three/four");
@@ -181,6 +187,12 @@ public class TPathTest extends TestCase {
     ensure.that(result).eq(TPath.parse("../../../../one/two/three"));
   }
 
+  public void testDeriveRelativePathFromSubpath() throws Exception {
+    TPath subpath = TPath.parse("zero/one/two/three").subpath(1);
+    TPath result = subpath.pathFrom(TPath.parse("one"));
+    ensure.that(result).eq(TPath.parse("two/three"));
+  }
+
   public void testNotMixRelativePathAndAbsolutePathForCalculatingRelativePath() throws Exception {
     final TPath absolutePath = TPath.parse("/absolute/path");
     final TPath relativePath = TPath.parse("./relative/path");
@@ -206,6 +218,29 @@ public class TPathTest extends TestCase {
     TPath a = TPath.parse("/one/two/a");
     TPath b = TPath.parse("/one/two/b");
     ensure.that(a.compareTo(b)).eq("a".compareTo("b"));
+  }
+
+  public void testCompareIsConsistentWithEqualsForDifferentHeads() {
+    TPath absolute = TPath.parse("/a");
+    TPath relative = TPath.parse("./a");
+    ensure.that(absolute.equals(relative)).eq(false);
+    ensure.that(absolute.compareTo(relative) == 0).eq(false);
+    ensure.that(Integer.signum(absolute.compareTo(relative))).eq(-Integer.signum(relative.compareTo(absolute)));
+  }
+
+  public void testElementAtOnSubpath() {
+    TPath subpath = TPath.parse("/a/b/c").subpath(1);
+    ensure.that(subpath.elementAt(0)).eq("b");
+    ensure.that(subpath.elementAt(1)).eq("c");
+  }
+
+  public void testElementAtOutOfRange() {
+    final TPath subpath = TPath.parse("/a/b/c").subpath(0, 2);
+    ensure.that(new CodeBlock() {
+      public void execute() throws Exception {
+        subpath.elementAt(2);
+      }
+    }).throwsException(ArrayIndexOutOfBoundsException.class);
   }
 
   public void testSubpathWith1Arg() {

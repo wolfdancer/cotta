@@ -137,7 +137,8 @@ public final class TPath implements Comparable<TPath> {
       if (isCurrentDirectoryReference(element)) {
         // do nothing
       } else if (isParentDirectoryReference(element)) {
-        if (result.isEmpty()) {
+        if (result.isEmpty() || isParentDirectoryReference(result.peek())) {
+          // nothing left to cancel out, so the ".." has to stay in the path
           if (!isRelative()) {
             throw new IllegalArgumentException("Cannot normalize <" + toPathString() + ">");
           }
@@ -349,7 +350,7 @@ public final class TPath implements Comparable<TPath> {
     for (int i = 0; i < numberOfThatExcessElements; i++) {
       relativePath[i] = "..";
     }
-    System.arraycopy(elements, index, relativePath, numberOfThatExcessElements, numberOfThisExcessElements);
+    System.arraycopy(elements, offset + index, relativePath, numberOfThatExcessElements, numberOfThisExcessElements);
     return new TPath(CURRENT_DIR_HEAD, relativePath);
   }
 
@@ -372,6 +373,11 @@ public final class TPath implements Comparable<TPath> {
    * @return comparing result
    */
   public int compareTo(TPath that) {
+    // compare the head first so that compareTo stays consistent with equals
+    int headComparison = headElement.compareTo(that.headElement);
+    if (headComparison != 0) {
+      return headComparison;
+    }
     int len1 = count;
     int len2 = that.count;
     int n = Math.min(len1, len2);
@@ -446,7 +452,10 @@ public final class TPath implements Comparable<TPath> {
   }
 
   public String elementAt(int i) {
-    return elements[i];
+    if (i < 0 || i >= count) {
+      throw new ArrayIndexOutOfBoundsException(i);
+    }
+    return elements[offset + i];
   }
 
   public int length() {

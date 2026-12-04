@@ -9,3 +9,7 @@ classes
 */bin
 website/output
 target/
+
+# Local state of the review skills (review-with-codex, review-loop)
+.codex/review/
+.review-loop/
