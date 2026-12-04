@@ -40,25 +40,33 @@ public class TFileFactoryTest extends PhysicalFileSystemTestCase {
     ensure.that("file.txt").eq(tfile.name());
   }
 
+  // JUnit's classes come from a jar on every Java version. JDK classes such as
+  // String do so only up to Java 8; from Java 9 on they load from jrt:/ URLs.
+  private static final Class<?> CLASS_IN_JAR = junit.framework.TestCase.class;
+
+  private URL classInJarUrl() {
+    return getClass().getResource("/" + CLASS_IN_JAR.getName().replace('.', '/') + ".class");
+  }
+
   public void testSupportJarUrl() {
-    final URL url = String.class.getResource("String.class");
+    final URL url = classInJarUrl();
     ensure.that(TFileFactory.canConvertUrl(url)).eq(true);
   }
 
   public void testLoadTFileFromResourceUrl() {
     //Given
-    URL url = getClass().getResource("/" + String.class.getName().replace('.', '/') + ".class");
+    URL url = classInJarUrl();
     //When
     TFile file = TFileFactory.fileFromUrl(url);
     //Ensure
     ensure.that(file.extname()).eq("jar");
-    ensure.that(file.basename().equals("rt") || file.basename().equals("classes")).eq(true);
+    ensure.that(file.basename().startsWith("junit")).eq(true);
     ensure.that(file.exists()).eq(true);
   }
 
   public void testHandleResourceUrlWithSpaceInIt() throws MalformedURLException {
     //Given
-    URL url = getClass().getResource("/" + String.class.getName().replace('.', '/') + ".class");
+    URL url = classInJarUrl();
     int index = url.getFile().indexOf('!');
     ensure.that(url.getFile()).contains("!");
     URL urlWithSpaceInJarFilePath = new URL(url.getProtocol(), url.getHost(), url.getPort(),

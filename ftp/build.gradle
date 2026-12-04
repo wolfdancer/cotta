@@ -18,9 +18,8 @@ sourceSets {
 }
 
 dependencies {
-  compile project(':cotta')
-    compile group: 'commons-io', name: 'commons-io', version:'2.22.0'
-    compile group: 'commons-net', name: 'commons-net', version:'3.13.0'
-  testCompile project(':cotta-testbase')
-    testCompile group: 'org.mockftpserver', name: 'MockFtpServer', version:'3.2.0'
+  api project(':cotta')
+  api 'commons-net:commons-net:3.13.0'
+  implementation 'commons-io:commons-io:2.22.0'
+  testImplementation 'org.mockftpserver:MockFtpServer:3.2.0'
 }

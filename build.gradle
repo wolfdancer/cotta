@@ -1,40 +1,54 @@
-allprojects  {
-  apply plugin: 'maven'
-
+allprojects {
   group = 'net.sf.cotta'
-version = '3.1-SNAPSHOT'
+  version = '3.1-SNAPSHOT'
 }
 
 subprojects {
-  apply plugin: 'java'
-  tasks.withType(JavaCompile) {
-  	options.encoding = 'UTF-8'
-  }
+  apply plugin: 'java-library'
+  apply plugin: 'jacoco'
 
-  
   repositories {
     mavenCentral()
   }
 
-  configurations.all {
+  // The library stays usable on Java 8: every module compiles against the
+  // Java 8 API and emits Java 8 class files, whatever JDK runs Gradle.
+  tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 8
+    // javac 21 and later warn that release 8 is old; that is intended here.
+    options.compilerArgs << '-Xlint:-options'
+  }
+
+  // Run the tests on another Java version with -PtestJavaVersion=<n>, for
+  // example -PtestJavaVersion=8. Gradle finds that JDK among the installed
+  // ones (see org.gradle.java.installations.* in the Gradle docs). Without
+  // the property, the tests run on the JDK that runs Gradle.
+  if (project.hasProperty('testJavaVersion')) {
+    tasks.withType(Test).configureEach {
+      javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(project.property('testJavaVersion') as int)
+      }
+    }
   }
 
   dependencies {
-    testCompile 'junit:junit:4.13.2', project(':cotta-testbase')
+    testImplementation 'junit:junit:4.13.2'
+    if (project.path != ':cotta-testbase') {
+      testImplementation project(':cotta-testbase')
+    }
   }
 
   // Code coverage: `jacocoTestReport` writes HTML and XML reports
   // to build/reports/jacoco/test after the tests run.
-  apply plugin: 'jacoco'
-
   jacoco {
     toolVersion = '0.8.16'
   }
 
   jacocoTestReport {
     reports {
-      xml.enabled true
-      html.enabled true
+      xml.required = true
+      html.required = true
     }
   }
 }

@@ -13,8 +13,9 @@ public class ClassPathEntryLocatorTest extends TestCase {
   }
 
   public void testLocateClassInJarFile() throws Exception {
-    TDirectory directory = new ClassPathEntryLocator(String.class).locateEntry().openAsDirectory();
-    ensure.that(directory.file("java/lang/String.class").exists()).eq(true);
+    // JUnit comes from a jar on every Java version; JDK classes do not on Java 9+.
+    TDirectory directory = new ClassPathEntryLocator(junit.framework.TestCase.class).locateEntry().openAsDirectory();
+    ensure.that(directory.file("junit/framework/TestCase.class").exists()).eq(true);
   }
 
   public void testLocateResourc() throws Exception {
