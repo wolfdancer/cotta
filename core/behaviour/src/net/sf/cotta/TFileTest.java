@@ -36,6 +36,70 @@ public class TFileTest extends TestCase {
     ensure.that(file.parent().exists()).eq(true);
   }
 
+  // UTF-16 differs from every common platform default encoding,
+  // so these tests fail if the factory's encoding is dropped.
+  private static final String TEXT = "caf\u00e9 \u00c7\u00c9";
+
+  private TFile utf16File(String path) {
+    return new TFileFactory(new InMemoryFileSystem(), "UTF-16").file(path);
+  }
+
+  private byte[] rawBytes(TFile file) throws IOException {
+    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+    file.copyTo(bytes);
+    return bytes.toByteArray();
+  }
+
+  public void testSaveUsesFactoryDefaultEncoding() throws Exception {
+    TFile file = utf16File("/tmp/save.txt");
+    file.save(TEXT);
+    ensure.that(rawBytes(file)).eq(TEXT.getBytes("UTF-16"));
+  }
+
+  public void testWriteUsesFactoryDefaultEncoding() throws Exception {
+    TFile file = utf16File("/tmp/write.txt");
+    file.write(new OutputProcessor() {
+      public void process(OutputManager manager) throws IOException {
+        manager.printWriter().print(TEXT);
+      }
+    });
+    ensure.that(rawBytes(file)).eq(TEXT.getBytes("UTF-16"));
+  }
+
+  public void testAppendUsesFactoryDefaultEncoding() throws Exception {
+    TFile file = utf16File("/tmp/append.txt");
+    file.append(new OutputProcessor() {
+      public void process(OutputManager manager) throws IOException {
+        manager.writer().write(TEXT);
+      }
+    });
+    ensure.that(rawBytes(file)).eq(TEXT.getBytes("UTF-16"));
+  }
+
+  public void testLoadAndReadUseFactoryDefaultEncoding() throws Exception {
+    final TFile file = utf16File("/tmp/read.txt");
+    java.io.OutputStream out = file.outputStream(OutputMode.OVERWRITE);
+    out.write(TEXT.getBytes("UTF-16"));
+    out.close();
+    ensure.that(file.load()).eq(TEXT);
+
+    final StringBuilder line = new StringBuilder();
+    file.read(new LineProcessor() {
+      public void process(String text) {
+        line.append(text);
+      }
+    });
+    ensure.that(line.toString()).eq(TEXT);
+
+    final StringBuilder read = new StringBuilder();
+    file.read(new InputProcessor() {
+      public void process(InputManager manager) throws IOException {
+        read.append(manager.bufferedReader().readLine());
+      }
+    });
+    ensure.that(read.toString()).eq(TEXT);
+  }
+
   private TFile file(String path) {
     TFileFactory factory = new TFileFactory(new InMemoryFileSystem());
     return factory.file(path);

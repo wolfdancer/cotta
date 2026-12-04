@@ -246,7 +246,7 @@ public class TFile extends TEntry {
    * @throws TIoException error in reading the file
    */
   public void read(final InputProcessor processor) throws TIoException {
-    Input.with(inputStreamFactory()).read(processor);
+    Input.with(inputStreamFactory(), factory().defaultEncoding()).read(processor);
   }
 
   /**
@@ -256,15 +256,15 @@ public class TFile extends TEntry {
    * @throws TIoException error in reading the file
    */
   public void read(final LineProcessor lineProcessor) throws TIoException {
-    Input.with(inputStreamFactory()).readLines(lineProcessor);
+    Input.with(inputStreamFactory(), factory().defaultEncoding()).readLines(lineProcessor);
   }
 
   public void append(final OutputProcessor processor) throws TIoException {
-    Output.with(outputStreamFactory(OutputMode.APPEND), null).write(processor);
+    Output.with(outputStreamFactory(OutputMode.APPEND), factory().defaultEncoding()).write(processor);
   }
 
   public void write(final OutputProcessor processor) throws TIoException {
-    Output.with(outputStreamFactory(OutputMode.OVERWRITE), null).write(processor);
+    Output.with(outputStreamFactory(OutputMode.OVERWRITE), factory().defaultEncoding()).write(processor);
   }
 
   /**
@@ -281,13 +281,14 @@ public class TFile extends TEntry {
   }
 
   /**
-   * Load the content of the file into string using system default encoding
+   * Load the content of the file into string, using the default encoding of the factory,
+   * or the system default encoding when the factory has none
    *
    * @return content of the file
    * @throws TIoException error in reading the file
    */
   public String load() throws TIoException {
-    return Input.with(streamFactory()).load();
+    return Input.with(streamFactory(), factory().defaultEncoding()).load();
   }
 
   /**

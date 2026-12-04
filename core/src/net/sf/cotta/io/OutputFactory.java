@@ -37,7 +37,8 @@ public class OutputFactory {
   }
 
   public PrintWriter printWriter() throws TIoException {
-    return new PrintWriter(outputStream());
+    // through writer(), so that the print writer uses the default encoding
+    return new PrintWriter(bufferedWriter());
   }
 
   public TPath path() {

@@ -78,4 +78,15 @@ public class OutputFactoryTest extends TestCase {
     context.assertIsSatisfied();
   }
 
+  public void testPrintWriterUsesDefaultEncoding() throws Exception {
+    final ByteArrayOutputStream output = new ByteArrayOutputStream();
+    final OutputStreamFactory outputStreamFactory = mockFactoryForOutput(output);
+    OutputFactory factory = new OutputFactory(outputStreamFactory, "UTF-16");
+    PrintWriter printer = factory.printWriter();
+    printer.print("\u00c7\u00c9");
+    printer.close();
+    ensure.that(output.toByteArray()).eq("\u00c7\u00c9".getBytes("UTF-16"));
+    context.assertIsSatisfied();
+  }
+
 }

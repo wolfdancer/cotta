@@ -52,7 +52,8 @@ public class Input {
   }
 
   /**
-   * Load the content of the input into string using system default encoding
+   * Load the content of the input into string, using the default encoding of this Input,
+   * or the system default encoding when it has none
    *
    * @return content of the input
    * @throws TIoException error in reading the input
