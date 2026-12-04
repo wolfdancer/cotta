@@ -6,9 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
-# A new push to the same branch or PR cancels the run still in progress.
+# A new push to a PR cancels that PR's earlier run. Every other run gets a
+# group of its own, so no run on master is cancelled or replaced while it waits.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -35,10 +36,11 @@ jobs:
 
       # The cotta-ftp tests are left out: they fail on master, because their
       # test FTP server closes the connection during setup. The ftp module
-      # still compiles here.
+      # still compiles here. --continue keeps going after a failing module,
+      # so every module's tests and coverage report still run.
       - name: Build and test
         run: >
-          ./gradlew --no-daemon
+          ./gradlew --no-daemon --continue
           :cotta:test :cotta-asserts:test :cotta-testbase:test
           :cotta:jacocoTestReport :cotta-asserts:jacocoTestReport :cotta-testbase:jacocoTestReport
           :cotta-ftp:testClasses
