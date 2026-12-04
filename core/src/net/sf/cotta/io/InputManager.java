@@ -4,7 +4,9 @@ import net.sf.cotta.TIoException;
 import net.sf.cotta.TPath;
 
 import java.io.*;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.ByteBuffer;
 import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
 import java.security.AccessController;
@@ -71,26 +73,53 @@ public class InputManager extends ResourceManager<InputProcessor> {
    * Clean up the mapped byte buffer so that the mapped file can be accessed.  This is
    * a work around so use it at your own risk.  See <a href="http://bugs.sun.com/bugdatabase/view_bug.do?bug_id=4724038">
    * orinigar bug</a> for its source and context.
+   * <p>
+   * The buffer must not be used after this call.  An error during the clean up is
+   * printed and does not stop the caller.
    *
    * @param buffer the buffer to clean up
    */
-  @SuppressWarnings("unchecked")
   public void clean(final MappedByteBuffer buffer) {
-    AccessController.doPrivileged(new PrivilegedAction() {
+    AccessController.doPrivileged(new PrivilegedAction<Object>() {
       public Object run() {
         try {
-          Method getCleanerMethod = buffer.getClass
-              ().getMethod("cleaner");
-          getCleanerMethod.setAccessible(true);
-          sun.misc.Cleaner cleaner =
-              (sun.misc.Cleaner) getCleanerMethod.invoke(buffer);
-          cleaner.clean();
+          unmap(buffer);
         } catch (Exception e) {
           e.printStackTrace();
         }
         return null;
       }
     });
+  }
+
+  /**
+   * Releases the memory mapping of a direct buffer.  Only reflection is used, so that this
+   * class compiles on every Java version: Java 9 removed sun.misc.Cleaner.
+   *
+   * @param buffer the direct buffer to release
+   * @throws Exception if the running Java gives no way to release the buffer
+   */
+  static void unmap(ByteBuffer buffer) throws Exception {
+    Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
+    Method invokeCleaner;
+    try {
+      // Java 9 and later
+      invokeCleaner = unsafeClass.getMethod("invokeCleaner", ByteBuffer.class);
+    } catch (NoSuchMethodException e) {
+      // Java 8: DirectByteBuffer.cleaner().clean()
+      Method getCleaner = buffer.getClass().getMethod("cleaner");
+      getCleaner.setAccessible(true);
+      Object cleaner = getCleaner.invoke(buffer);
+      if (cleaner != null) {
+        Method clean = cleaner.getClass().getMethod("clean");
+        clean.setAccessible(true);
+        clean.invoke(cleaner);
+      }
+      return;
+    }
+    Field theUnsafe = unsafeClass.getDeclaredField("theUnsafe");
+    theUnsafe.setAccessible(true);
+    invokeCleaner.invoke(theUnsafe.get(null), buffer);
   }
 
   /**

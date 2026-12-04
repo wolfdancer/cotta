@@ -23,7 +23,7 @@ The commands `review-loop` runs before every commit; all must pass. Default: the
 - `uv run ruff check` on the changed Python files, when there are any
 -->
 
-Run on Java 8. The Gradle 4.6 wrapper does not run on newer Java, and `core` still uses `sun.misc.Cleaner`:
+Run on Java 8, because the Gradle 4.6 wrapper does not run on newer Java:
 
 - `JAVA_HOME=$(/usr/libexec/java_home -v 1.8) ./gradlew --no-daemon :cotta:test :cotta-asserts:test :cotta-testbase:test`
 

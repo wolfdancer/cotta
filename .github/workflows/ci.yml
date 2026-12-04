@@ -26,8 +26,7 @@ jobs:
       # Checks that gradle/wrapper/gradle-wrapper.jar is an official Gradle release.
       - uses: gradle/actions/wrapper-validation@v6
 
-      # Java 8: the Gradle 4.6 wrapper does not run on newer Java,
-      # and core still uses sun.misc.Cleaner.
+      # Java 8: the Gradle 4.6 wrapper does not run on newer Java.
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
@@ -70,3 +69,33 @@ jobs:
           name: test-reports
           path: '*/build/reports/tests/test/'
           retention-days: 14
+
+  # The Gradle 4.6 build still needs Java 8. This job checks that the core
+  # library itself compiles on newer Java, with javac alone (core has no
+  # dependencies), and that InputManager.unmap() works there.
+  compile-newer-java:
+    name: Compile core (Java ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['11', '17', '21', '25']
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Compile core
+        run: |
+          mkdir -p "$RUNNER_TEMP/core-classes"
+          find core/src -name '*.java' > "$RUNNER_TEMP/core-sources.txt"
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/core-classes" "@$RUNNER_TEMP/core-sources.txt"
+
+      # The Gradle tests run only on Java 8, so this is the one place the
+      # Java 9+ branch of InputManager.unmap() runs.
+      - name: Check that unmap releases a mapped buffer
+        run: java -cp "$RUNNER_TEMP/core-classes" .github/scripts/UnmapCheck.java
