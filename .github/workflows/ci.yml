@@ -33,16 +33,14 @@ jobs:
           java-version: '8'
           cache: gradle
 
-      # The cotta-ftp tests are left out: they fail on master, because their
-      # test FTP server closes the connection during setup. The ftp module
-      # still compiles here. --continue keeps going after a failing module,
-      # so every module's tests and coverage report still run.
+      # --continue keeps going after a failing module, so every module's
+      # tests and coverage report still run.
       - name: Build and test
         run: >
           ./gradlew --no-daemon --continue
-          :cotta:test :cotta-asserts:test :cotta-testbase:test
-          :cotta:jacocoTestReport :cotta-asserts:jacocoTestReport :cotta-testbase:jacocoTestReport
-          :cotta-ftp:testClasses
+          :cotta:test :cotta-asserts:test :cotta-testbase:test :cotta-ftp:test
+          :cotta:jacocoTestReport :cotta-asserts:jacocoTestReport
+          :cotta-testbase:jacocoTestReport :cotta-ftp:jacocoTestReport
 
       - name: Coverage summary
         if: always()
@@ -51,6 +49,7 @@ jobs:
           core=core/build/reports/jacoco/test/jacocoTestReport.xml
           asserts=asserts/build/reports/jacoco/test/jacocoTestReport.xml
           testbase=testbase/build/reports/jacoco/test/jacocoTestReport.xml
+          ftp=ftp/build/reports/jacoco/test/jacocoTestReport.xml
           >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload coverage report

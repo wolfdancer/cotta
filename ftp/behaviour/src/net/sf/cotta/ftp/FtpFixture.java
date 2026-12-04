@@ -19,11 +19,21 @@ import java.io.IOException;
 public class FtpFixture implements TestFixture {
   private FakeFtpServer ftpServer;
 
-  public void setUp() {
+  public void setUp() throws InterruptedException {
     ftpServer = new FakeFtpServer();
-    ftpServer.setServerControlPort(8021);
+    // Port 0 lets the server take a free port. A fixed port can be taken by
+    // another service: on macOS, launchd listens on localhost:8021.
+    ftpServer.setServerControlPort(0);
     ftpServer.addUserAccount(new UserAccount("anonymous", "test@test.com", "/"));
     ftpServer.start();
+    // start() returns before the server listens, and the port is known only then.
+    long deadline = System.currentTimeMillis() + 10000;
+    while (!ftpServer.isStarted()) {
+      if (System.currentTimeMillis() > deadline) {
+        throw new IllegalStateException("the test FTP server did not start in 10 seconds");
+      }
+      Thread.sleep(10);
+    }
   }
 
   public void tearDown() {
@@ -56,7 +66,7 @@ public class FtpFixture implements TestFixture {
     fileSystem.add(new DirectoryEntry("/"));
     testCase.inject(fileSystem);
     FTPClient ftpClient = new FTPClient();
-    ftpClient.connect("localhost", 8021);
+    ftpClient.connect("localhost", ftpServer.getServerControlPort());
     ftpClient.login("anonymous", "test@test.com");
     testCase.inject(ftpClient);
   }
