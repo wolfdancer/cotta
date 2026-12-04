@@ -22,5 +22,19 @@ subprojects {
   dependencies {
     testCompile 'junit:junit:4.11+', project(':cotta-testbase')
   }
-  
+
+  // Code coverage: `jacocoTestReport` writes HTML and XML reports
+  // to build/reports/jacoco/test after the tests run.
+  apply plugin: 'jacoco'
+
+  jacoco {
+    toolVersion = '0.8.16'
+  }
+
+  jacocoTestReport {
+    reports {
+      xml.enabled true
+      html.enabled true
+    }
+  }
 }

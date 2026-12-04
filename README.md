@@ -1,7 +1,7 @@
 cotta
 =====
 
-[![Build Status](https://travis-ci.org/wolfdancer/cotta.png?branch=master)](https://travis-ci.org/wolfdancer/cotta)
+[![CI](https://github.com/wolfdancer/cotta/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/wolfdancer/cotta/actions/workflows/ci.yml)
 
 A light weight file IO library to ease the use of Java File IO related API and enable the testability.
 
