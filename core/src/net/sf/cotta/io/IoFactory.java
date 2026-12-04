@@ -88,7 +88,8 @@ public class IoFactory {
   }
 
   public PrintWriter printWriter(OutputMode mode) throws TIoException {
-    return new PrintWriter(outputStream(mode));
+    // through writer(mode), so that the print writer uses the default encoding
+    return new PrintWriter(bufferedWriter(mode));
   }
 
   public TPath path() {

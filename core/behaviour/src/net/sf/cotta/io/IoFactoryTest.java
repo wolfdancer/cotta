@@ -130,6 +130,17 @@ public class IoFactoryTest extends TestCase {
     context.assertIsSatisfied();
   }
 
+  public void testPrintWriterUsesDefaultEncoding() throws Exception {
+    final ByteArrayOutputStream output = new ByteArrayOutputStream();
+    final StreamFactory streamFactory = mockFactoryForOutput(output);
+    IoFactory factory = new IoFactory(streamFactory, "UTF-16");
+    PrintWriter printer = factory.printWriter(OutputMode.OVERWRITE);
+    printer.print("ÇÉ");
+    printer.close();
+    ensure.that(output.toByteArray()).eq("ÇÉ".getBytes("UTF-16"));
+    context.assertIsSatisfied();
+  }
+
   public void testCreateLineNumberReader() throws Exception {
     InputStreamStub stub = new InputStreamStub();
     StreamFactory factory = mockFactoryForInput(stub);
