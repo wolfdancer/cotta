@@ -30,7 +30,7 @@ public class FtpFileSystem implements FileSystem {
   }
 
   public final boolean fileExists(TPath path) {
-    return pathExists(path);
+    return pathExists(path, FtpFileType.FILE);
   }
 
   public final void createFile(TPath path) throws TIoException {
@@ -55,7 +55,7 @@ public class FtpFileSystem implements FileSystem {
   }
 
   public boolean dirExists(TPath path) {
-    return isConstantPath(path) || pathExists(path);
+    return isConstantPath(path) || pathExists(path, FtpFileType.DIRECTORY);
   }
 
   public final void createDir(TPath path) throws TIoException {
@@ -96,7 +96,7 @@ public class FtpFileSystem implements FileSystem {
 
   public final void deleteDirectory(TPath path) throws TIoException {
     try {
-      ftpClient.delete(path);
+      ftpClient.removeDirectory(path);
     } catch (IOException e) {
       throw new TIoException(path, "Delete directory faild", e);
     }
@@ -168,14 +168,19 @@ public class FtpFileSystem implements FileSystem {
     return path.equals(ROOT_DIR) || path.equals(CURRENT_DIR);
   }
 
-  private boolean pathExists(TPath path) {
-    FtpFile[] existingFiles = listFtpDirectory(path.parent());
+  private boolean pathExists(TPath path, FtpFileType type) {
+    TPath parent = path.parent();
+    if (parent == null) {
+      // A root has no parent to list it, and it is never a file.
+      return false;
+    }
+    FtpFile[] existingFiles = listFtpDirectory(parent);
     if (existingFiles == null) {
       return false;
     }
     for (FtpFile existingFile : existingFiles) {
       if (existingFile.getPath().equals(path)) {
-        return true;
+        return type.equals(existingFile.getFileType());
       }
     }
     return false;
