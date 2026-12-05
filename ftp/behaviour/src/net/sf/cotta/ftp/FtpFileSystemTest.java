@@ -1,10 +1,13 @@
 package net.sf.cotta.ftp;
 
+import net.sf.cotta.TIoException;
 import net.sf.cotta.system.FileSystem;
 import net.sf.cotta.TPath;
 import net.sf.cotta.ftp.client.commonsNet.CommonsNetFtpClient;
 import net.sf.cotta.io.OutputMode;
+import net.sf.cotta.test.assertion.CodeBlock;
 import org.apache.commons.io.IOUtils;
+import org.mockftpserver.fake.filesystem.DirectoryEntry;
 import org.mockftpserver.fake.filesystem.FileEntry;
 
 import java.io.ByteArrayOutputStream;
@@ -127,6 +130,83 @@ public class FtpFileSystemTest extends FtpTestCase {
     inputStream.close();
   }
 
+
+  public void testFileExistsIsFalseForADirectory() {
+    ftpServerFileSystem.add(new DirectoryEntry("/abc"));
+    ensure.that(fileSystem.fileExists(path("/abc"))).isFalse();
+  }
+
+  public void testDirExistsIsFalseForAFile() {
+    ftpServerFileSystem.add(new FileEntry("/hello"));
+    ensure.that(fileSystem.dirExists(path("/hello"))).isFalse();
+  }
+
+  public void testFileExistsIsFalseForTheRoot() {
+    ensure.that(fileSystem.fileExists(path("/"))).isFalse();
+  }
+
+  public void testDeleteFileFailsIfTheServerRefuses() {
+    failsWithTIoException(new CodeBlock() {
+      public void execute() throws Exception {
+        fileSystem.deleteFile(path("/nothere"));
+      }
+    });
+  }
+
+  public void testDeleteDirectoryFailsIfTheServerRefuses() {
+    ftpServerFileSystem.add(new FileEntry("/abc/hello"));
+    failsWithTIoException(new CodeBlock() {
+      public void execute() throws Exception {
+        fileSystem.deleteDirectory(path("/abc"));
+      }
+    });
+    ensure.that(ftpServerFileSystem.exists("/abc/hello")).isTrue();
+  }
+
+  public void testCreateDirFailsIfTheServerRefuses() {
+    ftpServerFileSystem.add(new DirectoryEntry("/abc"));
+    failsWithTIoException(new CodeBlock() {
+      public void execute() throws Exception {
+        fileSystem.createDir(path("/abc"));
+      }
+    });
+  }
+
+  public void testMoveFailsIfTheServerRefuses() {
+    failsWithTIoException(new CodeBlock() {
+      public void execute() throws Exception {
+        fileSystem.moveFile(path("/nothere"), path("/dest"));
+      }
+    });
+    failsWithTIoException(new CodeBlock() {
+      public void execute() throws Exception {
+        fileSystem.moveDirectory(path("/nothere"), path("/dest"));
+      }
+    });
+  }
+
+  public void testCreateOutputStreamFailsIfTheServerRefuses() {
+    ftpServerFileSystem.add(new DirectoryEntry("/abc"));
+    failsWithTIoException(new CodeBlock() {
+      public void execute() throws Exception {
+        fileSystem.createOutputStream(path("/abc"), OutputMode.OVERWRITE);
+      }
+    });
+    failsWithTIoException(new CodeBlock() {
+      public void execute() throws Exception {
+        fileSystem.createOutputStream(path("/abc"), OutputMode.APPEND);
+      }
+    });
+    failsWithTIoException(new CodeBlock() {
+      public void execute() throws Exception {
+        fileSystem.createFile(path("/abc"));
+      }
+    });
+  }
+
+  private void failsWithTIoException(CodeBlock block) {
+    ensure.code(block).throwsException(TIoException.class);
+  }
 
   private TPath path(String pathString) {
     return TPath.parse(pathString);

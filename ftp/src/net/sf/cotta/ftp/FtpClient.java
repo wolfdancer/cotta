@@ -13,7 +13,19 @@ public interface FtpClient {
 
   OutputStream store(TPath path) throws IOException;
 
+  /**
+   * Deletes a file.
+   */
   void delete(TPath path) throws IOException;
+
+  /**
+   * Removes an empty directory. FTP servers refuse to delete a directory with the
+   * command that deletes a file, so a client should send the remove-directory command.
+   * The default calls {@link #delete(TPath)}, as this interface did before it had this method.
+   */
+  default void removeDirectory(TPath path) throws IOException {
+    delete(path);
+  }
 
   void makeDirectory(TPath path) throws IOException;
 

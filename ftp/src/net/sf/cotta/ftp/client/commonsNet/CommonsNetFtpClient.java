@@ -30,19 +30,24 @@ public final class CommonsNetFtpClient implements FtpClient {
 
   public final OutputStream store(TPath path) throws IOException {
     ftpClient.setFileType(FTPClient.BINARY_FILE_TYPE);
-    return wrapOutputStream(ftpClient.storeFileStream(path.toPathString()));
+    return wrapOutputStream(path, ftpClient.storeFileStream(path.toPathString()));
   }
 
   public final void delete(TPath path) throws IOException {
-    ftpClient.deleteFile(path.toPathString());
+    check(ftpClient.deleteFile(path.toPathString()), "delete", path);
+  }
+
+  public final void removeDirectory(TPath path) throws IOException {
+    check(ftpClient.removeDirectory(path.toPathString()), "remove directory", path);
   }
 
   public final void makeDirectory(TPath path) throws IOException {
-    ftpClient.makeDirectory(path.toPathString());
+    check(ftpClient.makeDirectory(path.toPathString()), "make directory", path);
   }
 
   public final void rename(TPath source, TPath destination) throws IOException {
-    ftpClient.rename(source.toPathString(), destination.toPathString());
+    check(ftpClient.rename(source.toPathString(), destination.toPathString()),
+        "rename to <" + destination.toPathString() + ">", source);
   }
 
   public final InputStream retrieve(TPath path) throws IOException {
@@ -56,7 +61,22 @@ public final class CommonsNetFtpClient implements FtpClient {
 
   public final OutputStream append(TPath path) throws IOException {
     ftpClient.setFileType(FTPClient.BINARY_FILE_TYPE);
-    return wrapOutputStream(ftpClient.appendFileStream(path.toPathString()));
+    return wrapOutputStream(path, ftpClient.appendFileStream(path.toPathString()));
+  }
+
+  /**
+   * Commons Net reports a refused command as false, not as an exception.
+   */
+  private void check(boolean succeeded, String action, TPath path) throws IOException {
+    if (!succeeded) {
+      throw failure(action, path);
+    }
+  }
+
+  private IOException failure(String action, TPath path) {
+    String reply = ftpClient.getReplyString();
+    return new IOException("FTP " + action + " failed for <" + path.toPathString() + ">"
+        + (reply == null ? "" : ": " + reply.trim()));
   }
 
   private InputStream wrapInputStream(InputStream inputStream) {
@@ -72,7 +92,10 @@ public final class CommonsNetFtpClient implements FtpClient {
     };
   }
 
-  private OutputStream wrapOutputStream(OutputStream outputStream) throws IOException {
+  private OutputStream wrapOutputStream(TPath path, OutputStream outputStream) throws IOException {
+    if (outputStream == null) {
+      throw failure("store", path);
+    }
     final PendingCommandTerminator terminator = new PendingCommandTerminator(ftpClient);
     return new FilterOutputStream(outputStream) {
       public void close() throws IOException {
@@ -95,8 +118,11 @@ public final class CommonsNetFtpClient implements FtpClient {
 
     public void terminate() throws IOException {
       if (!this.terminated) {
-        ftpClient.completePendingCommand();
         this.terminated = true;
+        if (!ftpClient.completePendingCommand()) {
+          String reply = ftpClient.getReplyString();
+          throw new IOException("FTP transfer failed" + (reply == null ? "" : ": " + reply.trim()));
+        }
       }
     }
   }
