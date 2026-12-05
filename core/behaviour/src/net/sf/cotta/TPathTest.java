@@ -359,6 +359,13 @@ public class TPathTest extends TestCase {
     ensure.that(path.trim().toElementArray()).eq("one", "two");
   }
 
+  public void testTrimKeepsTheRootOfAnAbsolutePath() {
+    TPath trimmed = TPath.parse("/./one/two").trim();
+    ensure.that(trimmed.isRelative()).eq(false);
+    ensure.that(trimmed.toPathString()).eq("/one/two");
+    ensure.that(trimmed).eq(TPath.parse("/one/two"));
+  }
+
   public void testIntern() {
     TPath path = TPath.parse("one/two/three");
     ensure.that(path.intern()).sameAs(path);

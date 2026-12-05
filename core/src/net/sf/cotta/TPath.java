@@ -454,7 +454,12 @@ public final class TPath implements Comparable<TPath> {
     while (st < len && isCurrentDirectoryReference(elements[offset + len - 1])) {
       len--;
     }
-    return (st > 0 || len < count) ? subpath(st, len) : this;
+    if (st == 0 && len == count) {
+      return this;
+    }
+    // Not subpath: it makes a path relative when it starts past the first element,
+    // and trimming must keep the head, such as the root of "/./one".
+    return new TPath(headElement, offset + st, len - st, elements);
   }
 
   public String elementAt(int i) {

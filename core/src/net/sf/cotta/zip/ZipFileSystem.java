@@ -37,6 +37,20 @@ public class ZipFileSystem implements FileSystem, TResource {
 
   private void load(File jarFile) throws IOException {
     this.file = new ZipFile(jarFile);
+    try {
+      loadEntries();
+    } catch (IOException | RuntimeException e) {
+      // The constructor fails, so no caller can close the zip file.
+      try {
+        file.close();
+      } catch (IOException closeFailure) {
+        e.addSuppressed(closeFailure);
+      }
+      throw e;
+    }
+  }
+
+  private void loadEntries() throws IOException {
     for (Enumeration enumeration = file.entries(); enumeration.hasMoreElements();) {
       ZipEntry entry = (ZipEntry) enumeration.nextElement();
       String pathString = "/" + entry.getName();

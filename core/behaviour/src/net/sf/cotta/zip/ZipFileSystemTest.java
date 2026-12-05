@@ -132,6 +132,45 @@ public class ZipFileSystemTest extends TestCase {
     }
   }
 
+  public void testCloseTheZipFileWhenLoadingFails() throws IOException {
+    java.lang.management.OperatingSystemMXBean os = java.lang.management.ManagementFactory.getOperatingSystemMXBean();
+    if (!(os instanceof com.sun.management.UnixOperatingSystemMXBean)) {
+      return; // the open-file count is only available on Unix
+    }
+    com.sun.management.UnixOperatingSystemMXBean unix = (com.sun.management.UnixOperatingSystemMXBean) os;
+    // The JDK shares one open handle among ZipFiles of the same file, so each try uses its own file.
+    java.util.List<File> zips = new java.util.ArrayList<File>();
+    try {
+      for (int i = 0; i < 20; i++) {
+        File zip = File.createTempFile("cotta-conflict", ".zip");
+        zips.add(zip);
+        java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zip));
+        try {
+          // "a" is a file, so the entry "a/b" cannot be loaded.
+          out.putNextEntry(new java.util.zip.ZipEntry("a"));
+          out.closeEntry();
+          out.putNextEntry(new java.util.zip.ZipEntry("a/b"));
+          out.closeEntry();
+        } finally {
+          out.close();
+        }
+      }
+      long before = unix.getOpenFileDescriptorCount();
+      for (File zip : zips) {
+        try {
+          new ZipFileSystem(zip).close();
+          fail("loading should have failed");
+        } catch (IOException expected) {
+        }
+      }
+      ensure.that(unix.getOpenFileDescriptorCount() - before < 10).eq(true);
+    } finally {
+      for (File zip : zips) {
+        zip.delete();
+      }
+    }
+  }
+
   public void testToUri() throws IOException {
     TPath path = TPath.parse("/test/test.txt");
     InputStream inputStream = zip.toUri(path).toURL().openStream();
