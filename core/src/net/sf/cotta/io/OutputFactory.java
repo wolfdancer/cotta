@@ -26,7 +26,9 @@ public class OutputFactory {
 
   public Writer writer(String encoding) throws TIoException {
     try {
-      return new OutputStreamWriter(outputStream(), encoding);
+      // Look up the encoding first: opening an output stream truncates the file.
+      java.nio.charset.Charset charset = Encodings.charset(encoding);
+      return new OutputStreamWriter(outputStream(), charset);
     } catch (UnsupportedEncodingException e) {
       throw new TIoException(streamFactory.path(), "Encoding not supported:" + encoding, e);
     }

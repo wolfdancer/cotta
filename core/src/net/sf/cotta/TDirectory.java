@@ -307,7 +307,13 @@ public class TDirectory extends TEntry {
         addDirEntry(zipStream, "", TDirectory.this);
       }
 
+      // path is "" for the directory being zipped, else the entry name of a subdirectory,
+      // which ends with "/". The zipped directory itself gets no entry.
       private void addDirEntry(ZipOutputStream zipStream, String path, TDirectory directory) throws IOException {
+        if (path.length() > 0) {
+          zipStream.putNextEntry(new ZipEntry(path));
+          zipStream.closeEntry();
+        }
         TDirectoryListing listing = directory.list();
         List<TFile> files = listing.files();
         for (TFile file : files) {
@@ -316,8 +322,6 @@ public class TDirectory extends TEntry {
         for (TDirectory subDirectory : listing.dirs()) {
           addDirEntry(zipStream, path + subDirectory.name() + "/", subDirectory);
         }
-        zipStream.putNextEntry(new ZipEntry(path + "/"));
-        zipStream.closeEntry();
       }
 
       private void addFileEntry(ZipOutputStream zipStream, String path, TFile file) throws IOException {

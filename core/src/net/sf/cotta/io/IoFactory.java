@@ -55,7 +55,9 @@ public class IoFactory {
    */
   public Reader reader(String encoding) throws TIoException {
     try {
-      return new InputStreamReader(inputStream(), encoding);
+      // Look up the encoding first, so that a failure leaves no stream open.
+      java.nio.charset.Charset charset = Encodings.charset(encoding);
+      return new InputStreamReader(inputStream(), charset);
     } catch (UnsupportedEncodingException e) {
       throw new TIoException(streamFactory.path(), "Encoding not supported:" + encoding, e);
     }
@@ -77,7 +79,9 @@ public class IoFactory {
 
   public Writer writer(OutputMode mode, String encoding) throws TIoException {
     try {
-      return new OutputStreamWriter(outputStream(mode), encoding);
+      // Look up the encoding first: opening an output stream truncates the file.
+      java.nio.charset.Charset charset = Encodings.charset(encoding);
+      return new OutputStreamWriter(outputStream(mode), charset);
     } catch (UnsupportedEncodingException e) {
       throw new TIoException(streamFactory.path(), "Encoding not supported:" + encoding, e);
     }
