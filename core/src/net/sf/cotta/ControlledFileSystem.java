@@ -87,7 +87,7 @@ public class ControlledFileSystem implements FileSystem {
   public void moveDirectory(TPath source, TPath destination) throws TIoException {
     controller.writeOperationControl(source);
     controller.writeOperationControl(destination);
-    fileSystem.moveFile(source, destination);
+    fileSystem.moveDirectory(source, destination);
   }
 
   public String pathString(TPath path) {
@@ -144,13 +144,32 @@ public class ControlledFileSystem implements FileSystem {
   public static FileSystem pathControlledFileSystem(FileSystem fileSystem, final TPath pathAllowed) {
     return new ControlledFileSystem(fileSystem, new PermissionController() {
       public boolean writeAllowed(TPath path) {
-        return path.isChildOf(pathAllowed) || path.equals(pathAllowed);
+        // The wrapped file system may resolve "." and ".." (a physical one does) or keep
+        // them as names (the in-memory one does). So the path must be under the allowed
+        // path both as written and as resolved: "tmp/../secret" fails the second check,
+        // and "secret/../tmp" fails the first.
+        if (!isSameOrUnder(path, pathAllowed)) {
+          return false;
+        }
+        try {
+          return isSameOrUnder(path.normalize(), pathAllowed.normalize());
+        } catch (IllegalArgumentException e) {
+          // An absolute path that goes above its root cannot be under the allowed path.
+          return false;
+        }
       }
 
       public StringBuffer describe(StringBuffer buffer) {
         return buffer.append("only files under <").append(pathAllowed.toPathString()).append(">is allowed");
       }
     });
+  }
+
+  private static boolean isSameOrUnder(TPath path, TPath directory) {
+    // isChildOf does not compare the heads when the directory is a root
+    // ("/secret" counts as a child of "."), so compare them here.
+    return path.headElement().equals(directory.headElement())
+        && (path.isChildOf(directory) || path.equals(directory));
   }
 
   public static FileSystem readOnlyFileSystem(FileSystem fileSystem) {

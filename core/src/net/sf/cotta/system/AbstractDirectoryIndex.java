@@ -61,4 +61,25 @@ public abstract class AbstractDirectoryIndex<F extends FileContent> implements D
       throw new IllegalStateException("The root of path of <" + path + "> does not exist:<" + root + ">");
     }
   }
+
+  /**
+   * A move needs the destination's parent directory, as a rename does on a real file system.
+   * The check runs before the move changes anything, so a failed move keeps the source.
+   */
+  protected final void validateDestinationParent(TPath destination) throws TIoException {
+    TPath parent = destination.parent();
+    if (parent == null || !dirExists(parent)) {
+      throw new TIoException(destination, "parent needs to be created first");
+    }
+  }
+
+  /**
+   * A directory cannot move to itself or into its own subtree, as on a real file system.
+   */
+  protected final void validateDirectoryDestination(TPath source, TPath destination) throws TIoException {
+    if (destination.equals(source) || destination.isChildOf(source)) {
+      throw new TIoException(destination, "cannot move a directory into itself");
+    }
+    validateDestinationParent(destination);
+  }
 }

@@ -80,6 +80,7 @@ public class TreeBasedDirectoryIndex<F extends FileContent> extends AbstractDire
   }
 
   public void moveFile(TPath source, TPath dest) throws TIoException {
+    validateDestinationParent(dest);
     F f = findFile(source);
     DirTreeNode destParent = findDir(dest.parent());
     destParent.addFile(dest.lastElementName(), f);
@@ -110,6 +111,7 @@ public class TreeBasedDirectoryIndex<F extends FileContent> extends AbstractDire
   }
 
   public void moveDir(TPath source, TPath dest) throws TIoException {
+    validateDirectoryDestination(source, dest);
     DirTreeNode sourceDir = findDir(source.parent()).removeDir(source.lastElementName());
     DirTreeNode destParent = findDir(dest.parent());
     destParent.addDir(dest.lastElementName(), sourceDir);

@@ -129,7 +129,13 @@ public final class TPath implements Comparable<TPath> {
     return append(path).normalize();
   }
 
-  private TPath normalize() {
+  /**
+   * @return this path without current-dir references, and with each parent-dir reference
+   * cancelled against the element before it. A relative path keeps the leading parent-dir
+   * references that have nothing to cancel.
+   * @throws IllegalArgumentException if an absolute path goes above its root
+   */
+  TPath normalize() {
     Stack<String> result = new Stack<String>();
     int off = offset;
     for (int i = 0; i < count; i++ ) {
