@@ -43,6 +43,66 @@ public class ControlledFileSystemTest extends TestCase {
     return ControlledFileSystem.pathControlledFileSystem(new InMemoryFileSystem(), TPath.parse("tmp"));
   }
 
+  public void testNotAllowUpdateThatLeavesTheAllowedDirectoryThroughParentReference() throws Exception {
+    FileSystem fileSystem = fileSystemForTmp();
+    TPath escape = TPath.parse("tmp/../secret");
+    try {
+      fileSystem.createDir(escape);
+      fail("exception should have been thrown");
+    } catch (PermissionDeniedException e) {
+      ensure.that(e.getPath()).eq(escape);
+    }
+  }
+
+  public void testNotAllowUpdateThatGoesAboveTheRoot() throws Exception {
+    FileSystem fileSystem = ControlledFileSystem.pathControlledFileSystem(new InMemoryFileSystem(), TPath.parse("/tmp"));
+    TPath escape = TPath.parse("/tmp/../../secret");
+    try {
+      fileSystem.createDir(escape);
+      fail("exception should have been thrown");
+    } catch (PermissionDeniedException e) {
+      ensure.that(e.getPath()).eq(escape);
+    }
+  }
+
+  public void testNotAllowUpdateThatStartsOutsideTheAllowedDirectory() throws Exception {
+    FileSystem fileSystem = fileSystemForTmp();
+    TPath outside = TPath.parse("secret/../tmp");
+    try {
+      fileSystem.createDir(outside);
+      fail("exception should have been thrown");
+    } catch (PermissionDeniedException e) {
+      ensure.that(e.getPath()).eq(outside);
+    }
+  }
+
+  public void testNotAllowUpdateUnderAnotherRootWhenTheAllowedPathResolvesToARoot() throws Exception {
+    FileSystem fileSystem = ControlledFileSystem.pathControlledFileSystem(new InMemoryFileSystem(), TPath.parse("tmp/.."));
+    TPath otherRoot = TPath.parse("/secret");
+    try {
+      fileSystem.createDir(otherRoot);
+      fail("exception should have been thrown");
+    } catch (PermissionDeniedException e) {
+      ensure.that(e.getPath()).eq(otherRoot);
+    }
+  }
+
+  public void testAllowUpdateWithParentReferenceThatStaysInTheAllowedDirectory() throws Exception {
+    FileSystem fileSystem = fileSystemForTmp();
+    fileSystem.createDir(TPath.parse("tmp/a/../b"));
+  }
+
+  public void testMoveDirectoryMovesTheDirectory() throws Exception {
+    FileSystem fileSystem = fileSystemForTmp();
+    TPath source = TPath.parse("tmp/source");
+    TPath target = TPath.parse("tmp/target");
+    fileSystem.createDir(source);
+    fileSystem.createFile(source.join("file.txt"));
+    fileSystem.moveDirectory(source, target);
+    ensure.that(fileSystem.dirExists(source)).eq(false);
+    ensure.that(fileSystem.fileExists(target.join("file.txt"))).eq(true);
+  }
+
   public void testNotMoveFileIfSourceIsNotUnderControl() throws Exception {
     FileSystem fileSystem = fileSystemForTmp();
     TPath source = TPath.parse("/tmp/source.txt");

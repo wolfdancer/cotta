@@ -72,6 +72,7 @@ public class HashBasedDirectoryIndex<F extends FileContent> extends AbstractDire
   }
 
   public void moveFile(TPath source, TPath destination) throws TIoException {
+    validateDestinationParent(destination);
     F file = createFiles.remove(source);
     createFiles.put(destination, file);
     createDirs.get(source.parent()).removeFile(source);
@@ -98,6 +99,7 @@ public class HashBasedDirectoryIndex<F extends FileContent> extends AbstractDire
   }
 
   public void moveDir(TPath source, TPath destination) throws TIoException {
+    validateDestinationParent(destination);
     createDir(destination);
     PathContent content = list(source);
     moveSubDirectories(content.dirs(), destination);

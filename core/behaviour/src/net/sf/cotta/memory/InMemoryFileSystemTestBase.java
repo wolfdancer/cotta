@@ -349,6 +349,44 @@ public abstract class InMemoryFileSystemTestBase extends TestCase {
     ensure.that(loadContent(fileSystem, target)).eq("path");
   }
 
+  public void testMoveDirectoryKeepsNestedDirectoriesAndFiles() throws Exception {
+    fileSystem.createDir(TPath.parse("/source/sub"));
+    writeContent(TPath.parse("/source/top.txt"), OutputMode.OVERWRITE, "top");
+    writeContent(TPath.parse("/source/sub/nested.txt"), OutputMode.OVERWRITE, "nested");
+    fileSystem.createDir(TPath.parse("/parent"));
+    fileSystem.moveDirectory(TPath.parse("/source"), TPath.parse("/parent/target"));
+    ensure.that(fileSystem.dirExists(TPath.parse("/source"))).eq(false);
+    ensure.that(loadContent(fileSystem, TPath.parse("/parent/target/top.txt"))).eq("top");
+    ensure.that(loadContent(fileSystem, TPath.parse("/parent/target/sub/nested.txt"))).eq("nested");
+  }
+
+  public void testMoveFileFailsAndKeepsTheFileIfTheDestinationParentIsMissing() throws Exception {
+    final TPath source = TPath.parse("/source.txt");
+    writeContent(source, OutputMode.OVERWRITE, "content");
+    ensure.code(new CodeBlock() {
+      public void execute() throws Exception {
+        fileSystem.moveFile(source, TPath.parse("/missing/dest.txt"));
+      }
+    }).throwsException(TIoException.class);
+    ensure.that(fileSystem.fileExists(source)).eq(true);
+    ensure.that(loadContent(fileSystem, source)).eq("content");
+    ensure.that(fileSystem.list(TPath.parse("/")).files()).contains(source);
+    ensure.that(fileSystem.fileExists(TPath.parse("/missing/dest.txt"))).eq(false);
+  }
+
+  public void testMoveDirectoryFailsAndKeepsTheTreeIfTheDestinationParentIsMissing() throws Exception {
+    final TPath source = TPath.parse("/source");
+    fileSystem.createDir(source.join("sub"));
+    writeContent(TPath.parse("/source/sub/nested.txt"), OutputMode.OVERWRITE, "nested");
+    ensure.code(new CodeBlock() {
+      public void execute() throws Exception {
+        fileSystem.moveDirectory(source, TPath.parse("/missing/target"));
+      }
+    }).throwsException(TIoException.class);
+    ensure.that(loadContent(fileSystem, TPath.parse("/source/sub/nested.txt"))).eq("nested");
+    ensure.that(fileSystem.dirExists(TPath.parse("/missing"))).eq(false);
+  }
+
   public void testSupportPathSeparator() throws Exception {
     fileSystem = new InMemoryFileSystem(PathSeparator.Windows);
     ensure.that(fileSystem.pathString(TPath.parse("/one/two"))).eq("\\one\\two");
