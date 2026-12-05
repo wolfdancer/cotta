@@ -192,11 +192,12 @@ public class FtpFileSystemTest extends FtpTestCase {
         fileSystem.createOutputStream(path("/abc"), OutputMode.OVERWRITE);
       }
     });
-    failsWithTIoException(new CodeBlock() {
-      public void execute() throws Exception {
-        fileSystem.createOutputStream(path("/abc"), OutputMode.APPEND);
-      }
-    });
+    try {
+      fileSystem.createOutputStream(path("/abc"), OutputMode.APPEND);
+      fail("TIoException should have been thrown");
+    } catch (TIoException e) {
+      ensure.that(e.getCause().getMessage()).contains("append");
+    }
     failsWithTIoException(new CodeBlock() {
       public void execute() throws Exception {
         fileSystem.createFile(path("/abc"));

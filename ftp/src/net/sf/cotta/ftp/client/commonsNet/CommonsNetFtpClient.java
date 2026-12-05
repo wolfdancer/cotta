@@ -30,7 +30,7 @@ public final class CommonsNetFtpClient implements FtpClient {
 
   public final OutputStream store(TPath path) throws IOException {
     ftpClient.setFileType(FTPClient.BINARY_FILE_TYPE);
-    return wrapOutputStream(path, ftpClient.storeFileStream(path.toPathString()));
+    return wrapOutputStream("store", path, ftpClient.storeFileStream(path.toPathString()));
   }
 
   public final void delete(TPath path) throws IOException {
@@ -61,7 +61,7 @@ public final class CommonsNetFtpClient implements FtpClient {
 
   public final OutputStream append(TPath path) throws IOException {
     ftpClient.setFileType(FTPClient.BINARY_FILE_TYPE);
-    return wrapOutputStream(path, ftpClient.appendFileStream(path.toPathString()));
+    return wrapOutputStream("append", path, ftpClient.appendFileStream(path.toPathString()));
   }
 
   /**
@@ -80,7 +80,9 @@ public final class CommonsNetFtpClient implements FtpClient {
   }
 
   private InputStream wrapInputStream(InputStream inputStream) {
-    final PendingCommandTerminator terminator = new PendingCommandTerminator(ftpClient);
+    // A reader may close before the end of the file. The server then aborts the
+    // transfer, which is not an error for the reader, so closing does not report it.
+    final PendingCommandTerminator terminator = new PendingCommandTerminator(ftpClient, false);
     return new FilterInputStream(inputStream) {
       public void close() throws IOException {
         try {
@@ -92,11 +94,12 @@ public final class CommonsNetFtpClient implements FtpClient {
     };
   }
 
-  private OutputStream wrapOutputStream(TPath path, OutputStream outputStream) throws IOException {
+  private OutputStream wrapOutputStream(String action, TPath path, OutputStream outputStream) throws IOException {
     if (outputStream == null) {
-      throw failure("store", path);
+      throw failure(action, path);
     }
-    final PendingCommandTerminator terminator = new PendingCommandTerminator(ftpClient);
+    // A failed transfer means the server did not get the whole file, so closing reports it.
+    final PendingCommandTerminator terminator = new PendingCommandTerminator(ftpClient, true);
     return new FilterOutputStream(outputStream) {
       public void close() throws IOException {
         try {
@@ -110,16 +113,18 @@ public final class CommonsNetFtpClient implements FtpClient {
 
   private class PendingCommandTerminator {
     private final FTPClient ftpClient;
+    private final boolean reportFailure;
     private boolean terminated;
 
-    public PendingCommandTerminator(FTPClient ftpClient) {
+    public PendingCommandTerminator(FTPClient ftpClient, boolean reportFailure) {
       this.ftpClient = ftpClient;
+      this.reportFailure = reportFailure;
     }
 
     public void terminate() throws IOException {
       if (!this.terminated) {
         this.terminated = true;
-        if (!ftpClient.completePendingCommand()) {
+        if (!ftpClient.completePendingCommand() && reportFailure) {
           String reply = ftpClient.getReplyString();
           throw new IOException("FTP transfer failed" + (reply == null ? "" : ": " + reply.trim()));
         }
