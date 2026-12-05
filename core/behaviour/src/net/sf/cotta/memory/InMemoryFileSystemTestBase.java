@@ -387,6 +387,20 @@ public abstract class InMemoryFileSystemTestBase extends TestCase {
     ensure.that(fileSystem.dirExists(TPath.parse("/missing"))).eq(false);
   }
 
+  public void testMoveDirectoryFailsAndKeepsTheTreeIfTheDestinationIsInsideIt() throws Exception {
+    final TPath source = TPath.parse("/source");
+    fileSystem.createDir(source.join("sub"));
+    writeContent(TPath.parse("/source/file.txt"), OutputMode.OVERWRITE, "content");
+    ensure.code(new CodeBlock() {
+      public void execute() throws Exception {
+        fileSystem.moveDirectory(source, TPath.parse("/source/sub/target"));
+      }
+    }).throwsException(TIoException.class);
+    ensure.that(loadContent(fileSystem, TPath.parse("/source/file.txt"))).eq("content");
+    ensure.that(fileSystem.dirExists(TPath.parse("/source/sub"))).eq(true);
+    ensure.that(fileSystem.dirExists(TPath.parse("/source/sub/target"))).eq(false);
+  }
+
   public void testSupportPathSeparator() throws Exception {
     fileSystem = new InMemoryFileSystem(PathSeparator.Windows);
     ensure.that(fileSystem.pathString(TPath.parse("/one/two"))).eq("\\one\\two");

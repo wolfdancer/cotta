@@ -72,4 +72,14 @@ public abstract class AbstractDirectoryIndex<F extends FileContent> implements D
       throw new TIoException(destination, "parent needs to be created first");
     }
   }
+
+  /**
+   * A directory cannot move to itself or into its own subtree, as on a real file system.
+   */
+  protected final void validateDirectoryDestination(TPath source, TPath destination) throws TIoException {
+    if (destination.equals(source) || destination.isChildOf(source)) {
+      throw new TIoException(destination, "cannot move a directory into itself");
+    }
+    validateDestinationParent(destination);
+  }
 }

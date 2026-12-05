@@ -111,7 +111,7 @@ public class TreeBasedDirectoryIndex<F extends FileContent> extends AbstractDire
   }
 
   public void moveDir(TPath source, TPath dest) throws TIoException {
-    validateDestinationParent(dest);
+    validateDirectoryDestination(source, dest);
     DirTreeNode sourceDir = findDir(source.parent()).removeDir(source.lastElementName());
     DirTreeNode destParent = findDir(dest.parent());
     destParent.addDir(dest.lastElementName(), sourceDir);

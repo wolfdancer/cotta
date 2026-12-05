@@ -99,7 +99,7 @@ public class HashBasedDirectoryIndex<F extends FileContent> extends AbstractDire
   }
 
   public void moveDir(TPath source, TPath destination) throws TIoException {
-    validateDestinationParent(destination);
+    validateDirectoryDestination(source, destination);
     createDir(destination);
     PathContent content = list(source);
     moveSubDirectories(content.dirs(), destination);
