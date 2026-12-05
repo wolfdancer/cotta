@@ -151,12 +151,15 @@ public class InMemoryFileSystem implements FileSystem, ContentManager<InMemoryFi
     return dirIndex.pathString(path);
   }
 
+  // For a missing file, length and last-modified are 0, as java.io.File gives them.
   public long fileLength(TPath path) {
-    return dirIndex.fileContent(path).getContentBuffer().size();
+    InMemoryFileContent content = dirIndex.fileContent(path);
+    return content == null ? 0L : content.getContentBuffer().size();
   }
 
   public long fileLastModified(TPath path) {
-    return dirIndex.fileContent(path).lastModified();
+    InMemoryFileContent content = dirIndex.fileContent(path);
+    return content == null ? 0L : content.lastModified();
   }
 
   public int compare(TPath path1, TPath path2) {

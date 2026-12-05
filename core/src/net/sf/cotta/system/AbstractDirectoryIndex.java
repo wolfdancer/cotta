@@ -47,6 +47,10 @@ public abstract class AbstractDirectoryIndex<F extends FileContent> implements D
     if (dirExists(path)) {
       throw new TIoException(path, "already exists as a directory");
     }
+    // A real file system does not create a file that exists, so keep its content.
+    if (fileExists(path)) {
+      throw new TIoException(path, "already exists");
+    }
   }
 
   protected final void validateBeforeCreateDir(TPath path) throws TIoException {

@@ -1,6 +1,8 @@
 package net.sf.cotta.io;
 
 import net.sf.cotta.TIoException;
+import net.sf.cotta.test.assertion.CodeBlock;
+import net.sf.cotta.TPath;
 import net.sf.cotta.TestCase;
 import org.jmock.Expectations;
 import org.jmock.Mockery;
@@ -89,4 +91,26 @@ public class OutputFactoryTest extends TestCase {
     context.assertIsSatisfied();
   }
 
+
+  public void testUnsupportedEncodingFailsBeforeOpeningTheStream() throws Exception {
+    final OutputStreamFactory streamFactory = context.mock(OutputStreamFactory.class);
+    context.checking(new Expectations() {
+      {
+        never(streamFactory).outputStream();
+        allowing(streamFactory).path();
+        will(returnValue(TPath.parse("/tmp/file.txt")));
+      }
+    });
+    final OutputFactory factory = new OutputFactory(streamFactory, "no-such-encoding");
+    ensure.code(new CodeBlock() {
+      public void execute() throws Exception {
+        factory.writer();
+      }
+    }).throwsException(TIoException.class).message().contains("no-such-encoding");
+    ensure.code(new CodeBlock() {
+      public void execute() throws Exception {
+        factory.writer("not a name!");
+      }
+    }).throwsException(TIoException.class).message().contains("not a name!");
+  }
 }

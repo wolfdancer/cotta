@@ -40,7 +40,9 @@ public class InputFactory {
    */
   public Reader reader(String encoding) throws TIoException {
     try {
-      return new InputStreamReader(inputStream(), encoding);
+      // Look up the encoding first, so that a failure leaves no stream open.
+      java.nio.charset.Charset charset = Encodings.charset(encoding);
+      return new InputStreamReader(inputStream(), charset);
     } catch (UnsupportedEncodingException e) {
       throw new TIoException(streamFactory.path(), "Encoding not supported:" + encoding, e);
     }

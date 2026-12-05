@@ -43,7 +43,8 @@ public class ZipFileSystem implements FileSystem, TResource {
       if (entry.isDirectory()) {
         factory.dir(pathString).ensureExists();
       } else {
-        factory.file(pathString).create();
+        // ensureExists, not create: two entries can name the same path, such as "a/b" and "a//b".
+        factory.file(pathString).ensureExists();
       }
     }
   }

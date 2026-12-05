@@ -108,6 +108,30 @@ public class ZipFileSystemTest extends TestCase {
     ensure.that(zip.fileLength(path)).eq(TEST_TXT_CONTENT.getBytes().length);
   }
 
+  public void testLoadAZipWithTwoEntriesForTheSamePath() throws IOException {
+    File zip = File.createTempFile("cotta-duplicate", ".zip");
+    try {
+      java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zip));
+      try {
+        // Different entry names, but both are the path /dir/a.txt.
+        out.putNextEntry(new java.util.zip.ZipEntry("dir/a.txt"));
+        out.closeEntry();
+        out.putNextEntry(new java.util.zip.ZipEntry("dir//a.txt"));
+        out.closeEntry();
+      } finally {
+        out.close();
+      }
+      ZipFileSystem zipFileSystem = new ZipFileSystem(zip);
+      try {
+        ensure.that(zipFileSystem.fileExists(TPath.parse("/dir/a.txt"))).eq(true);
+      } finally {
+        zipFileSystem.close();
+      }
+    } finally {
+      zip.delete();
+    }
+  }
+
   public void testToUri() throws IOException {
     TPath path = TPath.parse("/test/test.txt");
     InputStream inputStream = zip.toUri(path).toURL().openStream();

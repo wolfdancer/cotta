@@ -308,6 +308,26 @@ public class TDirectoryTest extends PhysicalFileSystemTestCase {
     ensure.that(actualList.get(0).name()).eq("Cotta.txt");
   }
 
+  public void testZipEntryNamesAreRelativeAndWellFormed() throws IOException {
+    TFileFactory factory = new TFileFactory(fileSystem);
+    TDirectory directory = factory.dir("tmp/source");
+    directory.file("top.txt").save("top");
+    directory.file("sub/nested.txt").save("nested");
+    directory.dir("empty").ensureExists();
+    TFile zipFile = directory.parent().file("names.zip");
+    directory.zipTo(zipFile);
+    java.util.Set<String> names = new java.util.TreeSet<String>();
+    java.util.zip.ZipFile zip = new java.util.zip.ZipFile(zipFile.toJavaFile());
+    try {
+      for (java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries(); entries.hasMoreElements();) {
+        names.add(entries.nextElement().getName());
+      }
+    } finally {
+      zip.close();
+    }
+    ensure.that(names.toString()).eq("[empty/, sub/, sub/nested.txt, top.txt]");
+  }
+
   public void testCreateDirectory() throws IOException {
     TFileFactory factory = new TFileFactory(fileSystem);
     TDirectory directory = factory.dir("tmp/source");

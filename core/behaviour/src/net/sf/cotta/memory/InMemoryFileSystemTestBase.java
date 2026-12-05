@@ -401,6 +401,23 @@ public abstract class InMemoryFileSystemTestBase extends TestCase {
     ensure.that(fileSystem.dirExists(TPath.parse("/source/sub/target"))).eq(false);
   }
 
+  public void testCreateFileFailsAndKeepsTheContentIfTheFileExists() throws Exception {
+    final TPath path = TPath.parse("/existing.txt");
+    writeContent(path, OutputMode.OVERWRITE, "content");
+    ensure.code(new CodeBlock() {
+      public void execute() throws Exception {
+        fileSystem.createFile(path);
+      }
+    }).throwsException(TIoException.class);
+    ensure.that(loadContent(fileSystem, path)).eq("content");
+  }
+
+  public void testLengthAndLastModifiedAreZeroForAMissingFile() {
+    TPath path = TPath.parse("/missing.txt");
+    ensure.that(fileSystem.fileLength(path)).eq(0L);
+    ensure.that(fileSystem.fileLastModified(path)).eq(0L);
+  }
+
   public void testSupportPathSeparator() throws Exception {
     fileSystem = new InMemoryFileSystem(PathSeparator.Windows);
     ensure.that(fileSystem.pathString(TPath.parse("/one/two"))).eq("\\one\\two");
