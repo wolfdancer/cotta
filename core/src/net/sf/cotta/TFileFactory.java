@@ -6,6 +6,7 @@ import net.sf.cotta.system.FileSystem;
 
 import java.io.File;
 import java.net.MalformedURLException;
+import java.net.URISyntaxException;
 import java.net.URL;
 
 /**
@@ -123,7 +124,7 @@ public class TFileFactory {
     if (isJarUrl(url)) {
       return urlToFileEntryInJar(url);
     } else if (isFileUrl(url)) {
-      return physicalFile(new File(url.getFile().replace("%20", " ")));
+      return physicalFile(toJavaFile(url));
     } else {
       throw new IllegalArgumentException("Not supported url: " + url);
     }
@@ -137,7 +138,18 @@ public class TFileFactory {
     }
     String jarUrlString = file.substring(0, index);
     URL jarUrl = url(jarUrlString);
-    return physical().file(jarUrl.getFile().replace("%20", " "));
+    return physical().file(toJavaFile(jarUrl).getPath());
+  }
+
+  private static File toJavaFile(URL fileUrl) {
+    try {
+      // Decodes every escaped character, such as %20, %23 and %25.
+      return new File(fileUrl.toURI());
+    } catch (URISyntaxException | IllegalArgumentException e) {
+      // Not a valid file URI, such as a URL with unescaped spaces or with a host:
+      // use the path as written, as before.
+      return new File(fileUrl.getFile().replace("%20", " "));
+    }
   }
 
   private static URL url(String jarUrlString) {

@@ -53,6 +53,23 @@ public class ClassPathEntryTest extends TestCase {
     ensure.that(directory).sameAs(pathEntry.openAsDirectory());
     pathEntry.closeResource();
     ensure.that(directory).notSameAs(pathEntry.openAsDirectory());
+    pathEntry.closeResource();
+  }
+
+  public void testCloseResourceClosesTheOpenedJarAfterARead() throws Exception {
+    ClassPathEntry pathEntry = loadTestZipFileInResource();
+    TDirectory directory = pathEntry.openAsDirectory();
+    pathEntry.read(new ClassPathEntryProcessor() {
+      public void process(TDirectory root) {
+      }
+    });
+    pathEntry.closeResource();
+    // The jar that openAsDirectory opened is closed, so its entries can no longer be read.
+    try {
+      directory.file("test.txt").load();
+      fail("the jar should have been closed");
+    } catch (Exception expected) {
+    }
   }
 
 }

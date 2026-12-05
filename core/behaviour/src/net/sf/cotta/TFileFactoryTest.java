@@ -77,6 +77,29 @@ public class TFileFactoryTest extends PhysicalFileSystemTestCase {
     ensure.that(file.name()).eq("selenium.jar");
   }
 
+  public void testDecodeEveryEscapedCharacterInAFileUrl() throws Exception {
+    File file = File.createTempFile("cotta 100%#", ".txt");
+    try {
+      URL url = file.toURI().toURL();
+      ensure.that(url.toExternalForm()).contains("%25");
+      ensure.that(TFileFactory.fileFromUrl(url).exists()).eq(true);
+    } finally {
+      file.delete();
+    }
+  }
+
+  public void testDecodeEveryEscapedCharacterInAJarUrl() throws Exception {
+    File jar = File.createTempFile("cotta 100%#", ".jar");
+    try {
+      URL url = new URL("jar:" + jar.toURI().toURL().toExternalForm() + "!/entry.txt");
+      TFile file = TFileFactory.fileFromUrl(url);
+      ensure.that(file.name()).eq(jar.getName());
+      ensure.that(file.exists()).eq(true);
+    } finally {
+      jar.delete();
+    }
+  }
+
   public void testCreateTFileDirectlyFromJavaFile() throws Exception {
     //Given
     TFile file = new TFileFactory(fileSystem()).dir("tmp").file("content.txt");

@@ -52,15 +52,18 @@ public class ClassPathEntry {
   }
 
   private ZipFileSystem convertToFileSystem() throws TIoException {
+    ZipFileSystem fileSystem = openZipFileSystem();
+    resource = fileSystem;
+    return fileSystem;
+  }
+
+  private ZipFileSystem openZipFileSystem() throws TIoException {
     File jarFile = new File(file.path());
-    ZipFileSystem fileSystem;
     try {
-      fileSystem = new ZipFileSystem(jarFile);
+      return new ZipFileSystem(jarFile);
     } catch (IOException e) {
       throw new TIoException(TPath.parse(file.path()), "Error opening zip file <" + jarFile.getAbsolutePath() + ">", e);
     }
-    resource = fileSystem;
-    return fileSystem;
   }
 
   /**
@@ -93,7 +96,9 @@ public class ClassPathEntry {
     if (ClassPathType.DIRECTORY.equals(type)) {
       directory = this.directory;
     } else {
-      ZipFileSystem fileSystem = convertToFileSystem();
+      // A zip file system of its own, which this method closes. The resource field
+      // keeps the one that openAsDirectory opened, for closeResource to close.
+      ZipFileSystem fileSystem = openZipFileSystem();
       resource = fileSystem;
       directory = new TFileFactory(fileSystem).dir("/");
     }
