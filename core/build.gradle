@@ -25,8 +25,5 @@ test {
 }
 
 dependencies {
-    testCompile project(':cotta-testbase')
-    testCompile 'junit:junit:4.13.2'
-    testCompile 'org.jmock:jmock:2.13.1'
-
+    testImplementation 'org.jmock:jmock:2.13.1'
 }

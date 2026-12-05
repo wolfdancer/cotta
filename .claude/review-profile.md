@@ -23,9 +23,10 @@ The commands `review-loop` runs before every commit; all must pass. Default: the
 - `uv run ruff check` on the changed Python files, when there are any
 -->
 
-Run on Java 8, because the Gradle 4.6 wrapper does not run on newer Java:
+Gradle 9 runs on Java 17 or later. Run the tests on Java 21 and on Java 8, the oldest Java the library supports:
 
-- `JAVA_HOME=$(/usr/libexec/java_home -v 1.8) ./gradlew --no-daemon :cotta:test :cotta-asserts:test :cotta-testbase:test :cotta-ftp:test`
+- `JAVA_HOME=$(/usr/libexec/java_home -v 21) ./gradlew --no-daemon test`
+- `JAVA_HOME=$(/usr/libexec/java_home -v 21) ./gradlew --no-daemon test -PtestJavaVersion=8`
 
 ## Sensitive data
 
