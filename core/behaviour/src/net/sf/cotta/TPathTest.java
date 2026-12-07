@@ -37,6 +37,15 @@ public class TPathTest extends TestCase {
     ensure.that(root.lastElementName()).eq("\\\\");
   }
 
+  public void testPrintAWindowsNetworkPathWithoutASeparatorAfterTheRoot() {
+    TPath path = TPath.parse("\\\\host\\dir\\file");
+    ensure.that(path.toPathString(PathSeparator.Windows)).eq("\\\\host\\dir\\file");
+    ensure.that(path.toPathString()).eq("\\\\host/dir/file");
+    ensure.that(TPath.parse(path.toPathString())).eq(path);
+    ensure.that(TPath.parse("\\\\host").toPathString()).eq("\\\\host");
+    ensure.that(path.parent().parent().parent().toPathString()).eq("\\\\");
+  }
+
   public void testBeAbleToGetHeadElement() throws Exception {
     ensure.that(TPath.parse("c:\\tmp").headElement()).eq("c:");
     ensure.that(TPath.parse("c:/tmp").headElement()).eq("c:");

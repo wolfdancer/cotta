@@ -190,6 +190,10 @@ public class FtpFileSystem implements FileSystem {
     FtpFile[] ftpFiles = listFtpDirectory(path);
     PathContent content = new PathContent(ftpFiles.length);
     for (FtpFile ftpFile : ftpFiles) {
+      if (isSelfOrParentEntry(ftpFile)) {
+        // Some servers list "." and "..". As subdirectories they would make a walk never end.
+        continue;
+      }
       if (FtpFileType.DIRECTORY.equals(ftpFile.getFileType())) {
         content.addDirectoryPath(ftpFile.getPath());
       } else if (FtpFileType.FILE.equals(ftpFile.getFileType())) {
@@ -197,6 +201,11 @@ public class FtpFileSystem implements FileSystem {
       }
     }
     return content;
+  }
+
+  private boolean isSelfOrParentEntry(FtpFile ftpFile) {
+    String name = ftpFile.getPath().lastElementName();
+    return ".".equals(name) || "..".equals(name);
   }
 
   private FtpFile[] listFtpDirectory(TPath path) {

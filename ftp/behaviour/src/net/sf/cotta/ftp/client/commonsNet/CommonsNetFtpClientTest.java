@@ -11,6 +11,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Arrays;
 
 public class CommonsNetFtpClientTest extends FtpTestCase {
   public void testRetrieveInputStream() throws IOException {
@@ -54,6 +55,50 @@ public class CommonsNetFtpClientTest extends FtpTestCase {
     }).throwsException(IOException.class).message().contains("451 Transfer aborted");
     // A second close does not ask the server again.
     outputStream.close();
+  }
+
+  public void testUploadDoesNotWriteOneByteAtATime() throws IOException {
+    final int[] singleByteWrites = {0};
+    final ByteArrayOutputStream received = new ByteArrayOutputStream();
+    // Commons Net gives an unbuffered socket stream in binary mode; this one counts the writes.
+    final OutputStream socket = new OutputStream() {
+      public void write(int b) {
+        singleByteWrites[0]++;
+        received.write(b);
+      }
+
+      public void write(byte[] b, int off, int len) {
+        received.write(b, off, len);
+      }
+    };
+    FTPClient client = new FTPClient() {
+      @Override
+      public boolean setFileType(int fileType) {
+        return true;
+      }
+
+      @Override
+      public OutputStream storeFileStream(String remote) {
+        return socket;
+      }
+
+      @Override
+      public boolean completePendingCommand() {
+        return true;
+      }
+    };
+    OutputStream outputStream = new CommonsNetFtpClient(client).store(TPath.parse("/hello"));
+    byte[] content = new byte[1000];
+    for (int i = 0; i < content.length; i++) {
+      content[i] = (byte) i;
+    }
+    outputStream.write(content);
+    outputStream.write(7);
+    outputStream.close();
+    ensure.that(singleByteWrites[0]).eq(0);
+    byte[] expected = Arrays.copyOf(content, content.length + 1);
+    expected[content.length] = 7;
+    ensure.that(Arrays.equals(received.toByteArray(), expected)).eq(true);
   }
 
   public void testClosingAnInputStreamEarlyDoesNotFail() throws IOException {

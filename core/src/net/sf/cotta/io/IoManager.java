@@ -5,7 +5,6 @@ import net.sf.cotta.TIoException;
 import java.io.*;
 import java.nio.channels.FileChannel;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -96,10 +95,7 @@ public class IoManager {
   }
 
   private void close() throws IOException {
-    Collections.reverse(resourceList);
-    for (Closeable Closeable : resourceList) {
-      Closeable.close();
-    }
+    ResourceManager.closeAll(resourceList);
   }
 
   public void registerResource(Closeable Closeable) {

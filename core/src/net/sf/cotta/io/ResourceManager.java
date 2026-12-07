@@ -6,7 +6,6 @@ import net.sf.cotta.TPath;
 import java.io.Closeable;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -59,9 +58,32 @@ abstract public class ResourceManager<P> {
   }
 
   private void close() throws IOException {
-    Collections.reverse(resourceList);
-    for (Closeable Closeable : resourceList) {
-      Closeable.close();
+    closeAll(resourceList);
+  }
+
+  /**
+   * Closes every resource, the last registered first. A close that fails does not stop the
+   * others. After all are tried, the first failure is thrown, with the later ones suppressed.
+   */
+  static void closeAll(List<Closeable> resources) throws IOException {
+    Throwable failure = null;
+    for (int i = resources.size() - 1; i >= 0; i--) {
+      try {
+        resources.get(i).close();
+      } catch (IOException | RuntimeException e) {
+        if (failure == null) {
+          failure = e;
+        } else if (failure != e) {
+          // A resource can throw the same exception again; an exception cannot suppress itself.
+          failure.addSuppressed(e);
+        }
+      }
+    }
+    if (failure instanceof IOException) {
+      throw (IOException) failure;
+    }
+    if (failure != null) {
+      throw (RuntimeException) failure;
     }
   }
 

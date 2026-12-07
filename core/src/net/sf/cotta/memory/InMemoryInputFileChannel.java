@@ -15,7 +15,9 @@ class InMemoryInputFileChannel extends FileChannel {
 
   public int read(ByteBuffer dst) throws IOException {
     int copied = read(dst, position);
-    position = position + copied;
+    if (copied > 0) {
+      position = position + copied;
+    }
     return copied;
   }
 
@@ -34,12 +36,14 @@ class InMemoryInputFileChannel extends FileChannel {
   }
 
   public long read(ByteBuffer[] dsts, int offset, int length) throws IOException {
-    int readCount = 0;
+    long readCount = 0;
     for (int i = offset; i < offset + length; i++) {
-      if (position == content.size()) {
-        break;
+      int copied = read(dsts[i]);
+      if (copied < 0) {
+        // At the end of the file: -1 only when nothing was read in this call.
+        return readCount == 0 ? -1 : readCount;
       }
-      readCount += read(dsts[i]);
+      readCount += copied;
     }
     return readCount;
   }
