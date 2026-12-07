@@ -301,7 +301,11 @@ public final class TPath implements Comparable<TPath> {
     }
     int off = offset;
     for (int i = 0; i < count; i++) {
-      buffer.append(seperator).append(elements[off++]);
+      // The network root (two backslashes) already ends in a separator, so the host follows it directly.
+      if (i > 0 || !WINDOWS_NETWORK_ROOT_HEAD.equals(headElement)) {
+        buffer.append(seperator);
+      }
+      buffer.append(elements[off++]);
     }
     return buffer.toString();
   }

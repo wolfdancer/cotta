@@ -5,7 +5,6 @@ import net.sf.cotta.TIoException;
 import java.io.*;
 import java.nio.channels.FileChannel;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -95,38 +94,29 @@ public class IoManager {
     return writer;
   }
 
-  private void close() throws IOException {
-    Collections.reverse(resourceList);
-    for (Closeable Closeable : resourceList) {
-      Closeable.close();
-    }
-  }
-
   public void registerResource(Closeable Closeable) {
     resourceList.add(Closeable);
   }
 
   @SuppressWarnings({"deprecation"})
   public void open(IoProcessor ioProcessor) throws TIoException {
-    boolean errorOccurred = true;
+    Throwable failure = null;
     try {
       ioProcessor.process(this);
-      errorOccurred = false;
     } catch (TIoException e) {
+      failure = e;
       throw e;
     } catch (IOException e) {
-      throw new TIoException(ioFactory.path(), "IO Error", e);
+      TIoException wrapped = new TIoException(ioFactory.path(), "IO Error", e);
+      failure = wrapped;
+      throw wrapped;
+    } catch (RuntimeException | Error e) {
+      failure = e;
+      throw e;
     } finally {
-      safeClose(errorOccurred);
-    }
-  }
-
-  private void safeClose(boolean errorOccurred) throws TIoException {
-    try {
-      close();
-    } catch (IOException e) {
-      if (!errorOccurred) {
-        throw new TIoException(ioFactory.path(), "closing resource", e);
+      IOException closeFailure = ResourceManager.closeAfter(resourceList, failure);
+      if (closeFailure != null) {
+        throw new TIoException(ioFactory.path(), "closing resource", closeFailure);
       }
     }
   }

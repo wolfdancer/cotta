@@ -1,5 +1,6 @@
 package net.sf.cotta.ftp;
 
+import net.sf.cotta.PathContent;
 import net.sf.cotta.TIoException;
 import net.sf.cotta.system.FileSystem;
 import net.sf.cotta.TPath;
@@ -7,6 +8,8 @@ import net.sf.cotta.ftp.client.commonsNet.CommonsNetFtpClient;
 import net.sf.cotta.io.OutputMode;
 import net.sf.cotta.test.assertion.CodeBlock;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.net.ftp.FTPClient;
+import org.apache.commons.net.ftp.FTPFile;
 import org.mockftpserver.fake.filesystem.DirectoryEntry;
 import org.mockftpserver.fake.filesystem.FileEntry;
 
@@ -14,6 +17,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Collections;
 
 public class FtpFileSystemTest extends FtpTestCase {
 
@@ -203,6 +207,27 @@ public class FtpFileSystemTest extends FtpTestCase {
         fileSystem.createFile(path("/abc"));
       }
     });
+  }
+
+  public void testListDoesNotReturnTheSelfAndParentEntries() throws IOException {
+    // The test server does not list "." and "..", so this client lists them.
+    FTPClient listsDotEntries = new FTPClient() {
+      @Override
+      public FTPFile[] listFiles(String pathname) {
+        return new FTPFile[]{entry(".", FTPFile.DIRECTORY_TYPE), entry("..", FTPFile.DIRECTORY_TYPE),
+            entry("child", FTPFile.DIRECTORY_TYPE), entry("file.txt", FTPFile.FILE_TYPE)};
+      }
+    };
+    PathContent content = new FtpFileSystem(listsDotEntries).list(path("/dir"));
+    ensure.that(content.dirs()).eq(Collections.singletonList(path("/dir/child")));
+    ensure.that(content.files()).eq(Collections.singletonList(path("/dir/file.txt")));
+  }
+
+  private static FTPFile entry(String name, int type) {
+    FTPFile file = new FTPFile();
+    file.setName(name);
+    file.setType(type);
+    return file;
   }
 
   private void failsWithTIoException(CodeBlock block) {

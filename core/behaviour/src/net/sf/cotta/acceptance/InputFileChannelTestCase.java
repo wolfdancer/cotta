@@ -52,6 +52,46 @@ abstract public class InputFileChannelTestCase extends TestCase {
     });
   }
 
+  public void testKeepThePositionAtTheEndAfterAReadAtTheEndOfFile() throws Exception {
+    TFileFactory factory = factory();
+    TFile file = factory.file("tmp/test.txt");
+    file.save("content");
+    file.read(new InputProcessor() {
+      public void process(InputManager inputManager) throws IOException {
+        FileChannel channel = inputManager.channel();
+        ensure.that(channel.read(ByteBuffer.allocate(20))).eq(7);
+        ensure.that(channel.read(ByteBuffer.allocate(20))).eq(-1);
+        ensure.that(channel.position()).eq(7L);
+        ensure.that(channel.read(ByteBuffer.allocate(20))).eq(-1);
+      }
+    });
+  }
+
+  public void testReturnMinusOneFromAScatteringReadAtTheEndOfFile() throws Exception {
+    TFileFactory factory = factory();
+    TFile file = factory.file("tmp/test.txt");
+    file.save("content");
+    file.read(new InputProcessor() {
+      public void process(InputManager inputManager) throws IOException {
+        FileChannel channel = inputManager.channel();
+        ensure.that(channel.read(buffers(4, 4, 4))).eq(7L);
+        ensure.that(channel.position()).eq(7L);
+        ensure.that(channel.read(buffers(4, 4))).eq(-1L);
+        channel.position(20);
+        ensure.that(channel.read(buffers(4, 4))).eq(-1L);
+        ensure.that(channel.position()).eq(20L);
+      }
+    });
+  }
+
+  private ByteBuffer[] buffers(int... sizes) {
+    ByteBuffer[] buffers = new ByteBuffer[sizes.length];
+    for (int i = 0; i < sizes.length; i++) {
+      buffers[i] = ByteBuffer.allocate(sizes[i]);
+    }
+    return buffers;
+  }
+
   public void testNotAllowWriteOperations() throws Exception {
     TFileFactory factory = factory();
     TFile file = factory.file("tmp/test.txt");

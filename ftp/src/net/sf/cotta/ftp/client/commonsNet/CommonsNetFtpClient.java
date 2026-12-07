@@ -100,7 +100,13 @@ public final class CommonsNetFtpClient implements FtpClient {
     }
     // A failed transfer means the server did not get the whole file, so closing reports it.
     final PendingCommandTerminator terminator = new PendingCommandTerminator(ftpClient, true);
-    return new FilterOutputStream(outputStream) {
+    // In binary mode Commons Net gives the socket stream without a buffer. The buffer, and
+    // passing each array on whole, keep the upload from sending one byte at a time.
+    return new FilterOutputStream(new BufferedOutputStream(outputStream)) {
+      public void write(byte[] b, int off, int len) throws IOException {
+        out.write(b, off, len);
+      }
+
       public void close() throws IOException {
         try {
           super.close();

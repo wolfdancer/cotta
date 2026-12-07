@@ -6,7 +6,6 @@ import net.sf.cotta.TPath;
 import java.io.Closeable;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -31,16 +30,24 @@ abstract public class ResourceManager<P> {
   }
 
   protected void open(P processor) throws TIoException {
-    boolean errorOccurred = true;
+    Throwable failure = null;
     try {
       process(processor);
-      errorOccurred = false;
     } catch (TIoException e) {
+      failure = e;
       throw e;
     } catch (IOException e) {
-      throw new TIoException(path(), "IO Error", e);
+      TIoException wrapped = new TIoException(path(), "IO Error", e);
+      failure = wrapped;
+      throw wrapped;
+    } catch (RuntimeException | Error e) {
+      failure = e;
+      throw e;
     } finally {
-      safeClose(errorOccurred);
+      IOException closeFailure = closeAfter(resourceList, failure);
+      if (closeFailure != null) {
+        throw new TIoException(path(), "closing resource", closeFailure);
+      }
     }
   }
 
@@ -48,20 +55,53 @@ abstract public class ResourceManager<P> {
 
   abstract protected TPath path();
 
-  private void safeClose(boolean errorOccurred) throws TIoException {
+  /**
+   * Closes every resource after the processing ended with the given failure, or with none.
+   * After a failure, a close failure is added to it as suppressed, so the failure stays the
+   * error the caller sees. Without one, a close failure is thrown if it is unchecked and
+   * returned if it is an IOException, for the caller to wrap.
+   */
+  static IOException closeAfter(List<Closeable> resources, Throwable failure) {
     try {
-      close();
-    } catch (IOException e) {
-      if (!errorOccurred) {
-        throw new TIoException(path(), "closing resource", e);
+      closeAll(resources);
+      return null;
+    } catch (IOException | RuntimeException e) {
+      if (failure == null) {
+        if (e instanceof RuntimeException) {
+          throw (RuntimeException) e;
+        }
+        return (IOException) e;
       }
+      if (failure != e) {
+        failure.addSuppressed(e);
+      }
+      return null;
     }
   }
 
-  private void close() throws IOException {
-    Collections.reverse(resourceList);
-    for (Closeable Closeable : resourceList) {
-      Closeable.close();
+  /**
+   * Closes every resource, the last registered first. A close that fails does not stop the
+   * others. After all are tried, the first failure is thrown, with the later ones suppressed.
+   */
+  static void closeAll(List<Closeable> resources) throws IOException {
+    Throwable failure = null;
+    for (int i = resources.size() - 1; i >= 0; i--) {
+      try {
+        resources.get(i).close();
+      } catch (IOException | RuntimeException e) {
+        if (failure == null) {
+          failure = e;
+        } else if (failure != e) {
+          // A resource can throw the same exception again; an exception cannot suppress itself.
+          failure.addSuppressed(e);
+        }
+      }
+    }
+    if (failure instanceof IOException) {
+      throw (IOException) failure;
+    }
+    if (failure != null) {
+      throw (RuntimeException) failure;
     }
   }
 
