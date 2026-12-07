@@ -62,9 +62,85 @@ public class ResourceManagerTest extends TestCase {
     ensure.that(closed).eq(list("first"));
   }
 
+  public void testKeepTheProcessingErrorWhenACloseThrowsAnUncheckedException() throws Exception {
+    IOException processFailure = new IOException("processing");
+    Manager manager = new Manager(processFailure);
+    manager.registerResource(recording("first"));
+    manager.registerResource(failingUnchecked("second"));
+    try {
+      manager.run();
+      fail("TIoException should have been thrown");
+    } catch (TIoException e) {
+      ensure.that(e.getCause()).sameAs(processFailure);
+      ensure.that(e.getSuppressed().length).eq(1);
+      ensure.that(e.getSuppressed()[0].getMessage()).eq("second");
+    }
+    ensure.that(closed).eq(list("first"));
+  }
+
+  public void testKeepAnUncheckedProcessingErrorWhenACloseFails() throws Exception {
+    IllegalStateException processFailure = new IllegalStateException("processing");
+    Manager manager = new Manager(processFailure);
+    manager.registerResource(failing("first"));
+    try {
+      manager.run();
+      fail("IllegalStateException should have been thrown");
+    } catch (IllegalStateException e) {
+      ensure.that(e).sameAs(processFailure);
+      ensure.that(e.getSuppressed().length).eq(1);
+      ensure.that(e.getSuppressed()[0].getMessage()).eq("first");
+    }
+  }
+
+  public void testThrowAnUncheckedCloseFailureAfterASuccessfulRun() throws Exception {
+    Manager manager = new Manager();
+    manager.registerResource(failingUnchecked("first"));
+    try {
+      manager.run();
+      fail("IllegalStateException should have been thrown");
+    } catch (IllegalStateException e) {
+      ensure.that(e.getMessage()).eq("first");
+    }
+  }
+
+  @SuppressWarnings({"deprecation"})
+  public void testIoManagerKeepsTheProcessingErrorWhenACloseFails() throws Exception {
+    final IOException processFailure = new IOException("processing");
+    try {
+      new IoManager(streamFactory()).open(new IoProcessor() {
+        public void process(IoManager io) throws IOException {
+          io.registerResource(failingUnchecked("first"));
+          throw processFailure;
+        }
+      });
+      fail("TIoException should have been thrown");
+    } catch (TIoException e) {
+      ensure.that(e.getCause()).sameAs(processFailure);
+      ensure.that(e.getSuppressed().length).eq(1);
+      ensure.that(e.getSuppressed()[0].getMessage()).eq("first");
+    }
+  }
+
   @SuppressWarnings({"deprecation"})
   public void testIoManagerClosesEveryResourceEvenIfOneFailsToClose() throws Exception {
-    StreamFactory factory = new StreamFactory() {
+    StreamFactory factory = streamFactory();
+    try {
+      new IoManager(factory).open(new IoProcessor() {
+        public void process(IoManager io) {
+          io.registerResource(recording("first"));
+          io.registerResource(failing("second"));
+        }
+      });
+      fail("TIoException should have been thrown");
+    } catch (TIoException e) {
+      ensure.that(e.getCause().getMessage()).eq("second");
+    }
+    ensure.that(closed).eq(list("first"));
+  }
+
+  @SuppressWarnings({"deprecation"})
+  private static StreamFactory streamFactory() {
+    return new StreamFactory() {
       public java.io.OutputStream outputStream(OutputMode mode) {
         throw new UnsupportedOperationException();
       }
@@ -81,18 +157,6 @@ public class ResourceManagerTest extends TestCase {
         return TPath.parse("/x");
       }
     };
-    try {
-      new IoManager(factory).open(new IoProcessor() {
-        public void process(IoManager io) {
-          io.registerResource(recording("first"));
-          io.registerResource(failing("second"));
-        }
-      });
-      fail("TIoException should have been thrown");
-    } catch (TIoException e) {
-      ensure.that(e.getCause().getMessage()).eq("second");
-    }
-    ensure.that(closed).eq(list("first"));
   }
 
   private Closeable recording(final String name) {
@@ -111,6 +175,14 @@ public class ResourceManagerTest extends TestCase {
     };
   }
 
+  private Closeable failingUnchecked(final String name) {
+    return new Closeable() {
+      public void close() {
+        throw new IllegalStateException(name);
+      }
+    };
+  }
+
   private static List<String> list(String... names) {
     List<String> list = new ArrayList<String>();
     for (String name : names) {
@@ -120,7 +192,22 @@ public class ResourceManagerTest extends TestCase {
   }
 
   private static class Manager extends ResourceManager<Object> {
-    protected void process(Object processor) {
+    private Exception processFailure;
+
+    Manager() {
+    }
+
+    Manager(Exception processFailure) {
+      this.processFailure = processFailure;
+    }
+
+    protected void process(Object processor) throws IOException {
+      if (processFailure instanceof IOException) {
+        throw (IOException) processFailure;
+      }
+      if (processFailure != null) {
+        throw (RuntimeException) processFailure;
+      }
     }
 
     protected TPath path() {

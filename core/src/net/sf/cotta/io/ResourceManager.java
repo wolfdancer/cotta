@@ -30,16 +30,24 @@ abstract public class ResourceManager<P> {
   }
 
   protected void open(P processor) throws TIoException {
-    boolean errorOccurred = true;
+    Throwable failure = null;
     try {
       process(processor);
-      errorOccurred = false;
     } catch (TIoException e) {
+      failure = e;
       throw e;
     } catch (IOException e) {
-      throw new TIoException(path(), "IO Error", e);
+      TIoException wrapped = new TIoException(path(), "IO Error", e);
+      failure = wrapped;
+      throw wrapped;
+    } catch (RuntimeException | Error e) {
+      failure = e;
+      throw e;
     } finally {
-      safeClose(errorOccurred);
+      IOException closeFailure = closeAfter(resourceList, failure);
+      if (closeFailure != null) {
+        throw new TIoException(path(), "closing resource", closeFailure);
+      }
     }
   }
 
@@ -47,18 +55,28 @@ abstract public class ResourceManager<P> {
 
   abstract protected TPath path();
 
-  private void safeClose(boolean errorOccurred) throws TIoException {
+  /**
+   * Closes every resource after the processing ended with the given failure, or with none.
+   * After a failure, a close failure is added to it as suppressed, so the failure stays the
+   * error the caller sees. Without one, a close failure is thrown if it is unchecked and
+   * returned if it is an IOException, for the caller to wrap.
+   */
+  static IOException closeAfter(List<Closeable> resources, Throwable failure) {
     try {
-      close();
-    } catch (IOException e) {
-      if (!errorOccurred) {
-        throw new TIoException(path(), "closing resource", e);
+      closeAll(resources);
+      return null;
+    } catch (IOException | RuntimeException e) {
+      if (failure == null) {
+        if (e instanceof RuntimeException) {
+          throw (RuntimeException) e;
+        }
+        return (IOException) e;
       }
+      if (failure != e) {
+        failure.addSuppressed(e);
+      }
+      return null;
     }
-  }
-
-  private void close() throws IOException {
-    closeAll(resourceList);
   }
 
   /**
