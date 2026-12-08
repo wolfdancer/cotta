@@ -236,6 +236,39 @@ public class TPathTest extends TestCase {
 
   public void testDeriveARelativePathOnTheSameDrive() throws Exception {
     ensure.that(TPath.parse("c:/one/two").pathFrom(TPath.parse("c:/one/three"))).eq(TPath.parse("../two"));
+    ensure.that(TPath.parse("C:/one/two").pathFrom(TPath.parse("c:/one/three"))).eq(TPath.parse("../two"));
+  }
+
+  public void testDeriveARelativePathOnlyOnTheSameNetworkShare() throws Exception {
+    ensure.that(TPath.parse("\\\\host\\share\\a").pathFrom(TPath.parse("\\\\host\\share\\b")))
+        .eq(TPath.parse("../a"));
+    ensure.that(TPath.parse("\\\\HOST\\share\\a").pathFrom(TPath.parse("\\\\host\\share\\b")))
+        .eq(TPath.parse("../a"));
+    ensure.that(TPath.parse("\\\\host\\SHARE\\a").pathFrom(TPath.parse("\\\\host\\share\\b")))
+        .eq(TPath.parse("../a"));
+    final TPath onShare = TPath.parse("\\\\host\\share\\a");
+    final TPath onOtherHost = TPath.parse("\\\\other\\share\\b");
+    final TPath onOtherShare = TPath.parse("\\\\host\\other\\b");
+    ensure.that(new CodeBlock() {
+      public void execute() throws Exception {
+        onShare.pathFrom(onOtherHost);
+      }
+    }).throwsException(IllegalArgumentException.class);
+    ensure.that(new CodeBlock() {
+      public void execute() throws Exception {
+        onShare.pathFrom(onOtherShare);
+      }
+    }).throwsException(IllegalArgumentException.class);
+  }
+
+  public void testNotDeriveARelativePathForAnAbsolutePathAboveItsRoot() throws Exception {
+    final TPath aboveRoot = TPath.parse("/../a");
+    final TPath base = TPath.parse("/b");
+    ensure.that(new CodeBlock() {
+      public void execute() throws Exception {
+        aboveRoot.pathFrom(base);
+      }
+    }).throwsException(IllegalArgumentException.class);
   }
 
   public void testNormalizeBothPathsBeforeDerivingARelativePath() throws Exception {
