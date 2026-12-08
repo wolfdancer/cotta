@@ -344,23 +344,38 @@ public final class TPath implements Comparable<TPath> {
   }
 
   /**
-   * Dericve the relative path from the other path, to be used by TFile and TDirectory
+   * Derive the relative path from the other path, to be used by TFile and TDirectory.
+   * Both paths are normalized first, so "." and ".." elements do not give a wrong result.
    *
    * @param path The other path to derive relative path from
    * @return The relative path from the other path
+   * @throws IllegalArgumentException if one path is relative and the other absolute, if the two
+   *                                  absolute paths have different roots (such as two drives), or
+   *                                  if the other path goes up more parent directories than this one
    */
   public TPath pathFrom(TPath path) {
     if (isRelative() ^ path.isRelative()) {
       throw new IllegalArgumentException("path passed in should be the same kind of relative or absolute path:" + path);
     }
-    int index = checkCommonElements(path);
-    int numberOfThisExcessElements = count - index;
-    int numberOfThatExcessElements = path.count - index;
+    if (!headElement.equals(path.headElement)) {
+      throw new IllegalArgumentException("no relative path between different roots: <" + toPathString()
+          + "> and <" + path.toPathString() + ">");
+    }
+    TPath target = normalize();
+    TPath base = path.normalize();
+    int index = target.checkCommonElements(base);
+    int numberOfThisExcessElements = target.count - index;
+    int numberOfThatExcessElements = base.count - index;
+    if (numberOfThatExcessElements > 0 && isParentDirectoryReference(base.elements[base.offset + index])) {
+      // Going back down from above the base needs the names of the directories it went up from.
+      throw new IllegalArgumentException("cannot derive <" + toPathString() + "> from <" + path.toPathString()
+          + ">, as it goes up more parent directories");
+    }
     String[] relativePath = new String[numberOfThatExcessElements + numberOfThisExcessElements];
     for (int i = 0; i < numberOfThatExcessElements; i++) {
       relativePath[i] = "..";
     }
-    System.arraycopy(elements, offset + index, relativePath, numberOfThatExcessElements, numberOfThisExcessElements);
+    System.arraycopy(target.elements, target.offset + index, relativePath, numberOfThatExcessElements, numberOfThisExcessElements);
     return new TPath(CURRENT_DIR_HEAD, relativePath);
   }
 

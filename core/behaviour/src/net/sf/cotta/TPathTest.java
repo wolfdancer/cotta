@@ -217,6 +217,47 @@ public class TPathTest extends TestCase {
     }).throwsException(IllegalArgumentException.class);
   }
 
+  public void testNotDeriveARelativePathBetweenDifferentRoots() throws Exception {
+    final TPath onC = TPath.parse("c:/one");
+    final TPath onD = TPath.parse("d:/two");
+    final TPath onNetwork = TPath.parse("\\\\host\\one");
+    final TPath onRoot = TPath.parse("/one");
+    ensure.that(new CodeBlock() {
+      public void execute() throws Exception {
+        onC.pathFrom(onD);
+      }
+    }).throwsException(IllegalArgumentException.class);
+    ensure.that(new CodeBlock() {
+      public void execute() throws Exception {
+        onRoot.pathFrom(onNetwork);
+      }
+    }).throwsException(IllegalArgumentException.class);
+  }
+
+  public void testDeriveARelativePathOnTheSameDrive() throws Exception {
+    ensure.that(TPath.parse("c:/one/two").pathFrom(TPath.parse("c:/one/three"))).eq(TPath.parse("../two"));
+  }
+
+  public void testNormalizeBothPathsBeforeDerivingARelativePath() throws Exception {
+    ensure.that(TPath.parse("a/b").pathFrom(TPath.parse("a/x/../c"))).eq(TPath.parse("../b"));
+    ensure.that(TPath.parse("/a/x/../b").pathFrom(TPath.parse("/a/./c"))).eq(TPath.parse("../b"));
+  }
+
+  public void testDeriveARelativePathWithLeadingParentReferences() throws Exception {
+    ensure.that(TPath.parse("../a").pathFrom(TPath.parse("b"))).eq(TPath.parse("../../a"));
+    ensure.that(TPath.parse("../a").pathFrom(TPath.parse("../b"))).eq(TPath.parse("../a"));
+  }
+
+  public void testNotDeriveARelativePathFromAPathThatGoesUpFurther() throws Exception {
+    final TPath path = TPath.parse("a");
+    final TPath base = TPath.parse("../b");
+    ensure.that(new CodeBlock() {
+      public void execute() throws Exception {
+        path.pathFrom(base);
+      }
+    }).throwsException(IllegalArgumentException.class);
+  }
+
   public void testCompare() {
     TPath a = TPath.parse("/a");
     TPath b = TPath.parse("/b");
