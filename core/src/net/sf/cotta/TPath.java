@@ -21,6 +21,8 @@ public final class TPath implements Comparable<TPath> {
   private static final String NATIVE_SEPARATOR = "/";
   private static final String ROOT_HEAD = "";
   private static final String WINDOWS_NETWORK_ROOT_HEAD = "\\\\";
+  // The host and the share that follow the network root head belong to the root.
+  private static final int NETWORK_ROOT_ELEMENTS = 2;
   private static final String CURRENT_DIR_HEAD = ".";
 
   /**
@@ -344,31 +346,68 @@ public final class TPath implements Comparable<TPath> {
   }
 
   /**
-   * Dericve the relative path from the other path, to be used by TFile and TDirectory
+   * Derive the relative path from the other path, to be used by TFile and TDirectory.
+   * Both paths are normalized first, so "." and ".." elements do not give a wrong result.
    *
    * @param path The other path to derive relative path from
    * @return The relative path from the other path
+   * @throws IllegalArgumentException if one path is relative and the other absolute, if the two
+   *                                  absolute paths have different roots (such as two drives, or two
+   *                                  network hosts or shares), if an absolute path goes above its
+   *                                  root, or if the other path goes up more parent directories
+   *                                  than this one
    */
   public TPath pathFrom(TPath path) {
     if (isRelative() ^ path.isRelative()) {
       throw new IllegalArgumentException("path passed in should be the same kind of relative or absolute path:" + path);
     }
-    int index = checkCommonElements(path);
-    int numberOfThisExcessElements = count - index;
-    int numberOfThatExcessElements = path.count - index;
+    // Windows drive letters ignore case, so "C:" and "c:" are the same root.
+    if (!headElement.equalsIgnoreCase(path.headElement)) {
+      throw differentRoots(path);
+    }
+    TPath target = normalize();
+    TPath base = path.normalize();
+    int rootElements = 0;
+    if (WINDOWS_NETWORK_ROOT_HEAD.equals(headElement)) {
+      // The host and the share are part of a network root: ".." cannot go above them.
+      // Like drive letters, their names ignore case.
+      rootElements = Math.min(NETWORK_ROOT_ELEMENTS, Math.min(target.count, base.count));
+      for (int i = 0; i < rootElements; i++) {
+        if (!target.elements[target.offset + i].equalsIgnoreCase(base.elements[base.offset + i])) {
+          throw differentRoots(path);
+        }
+      }
+    }
+    int index = target.commonElementCount(base, rootElements);
+    int numberOfThisExcessElements = target.count - index;
+    int numberOfThatExcessElements = base.count - index;
+    if (numberOfThatExcessElements > 0 && isParentDirectoryReference(base.elements[base.offset + index])) {
+      // Going back down from above the base needs the names of the directories it went up from.
+      throw new IllegalArgumentException("cannot derive <" + toPathString() + "> from <" + path.toPathString()
+          + ">, as it goes up more parent directories");
+    }
     String[] relativePath = new String[numberOfThatExcessElements + numberOfThisExcessElements];
     for (int i = 0; i < numberOfThatExcessElements; i++) {
       relativePath[i] = "..";
     }
-    System.arraycopy(elements, offset + index, relativePath, numberOfThatExcessElements, numberOfThisExcessElements);
+    System.arraycopy(target.elements, target.offset + index, relativePath, numberOfThatExcessElements, numberOfThisExcessElements);
     return new TPath(CURRENT_DIR_HEAD, relativePath);
+  }
+
+  private IllegalArgumentException differentRoots(TPath path) {
+    return new IllegalArgumentException("no relative path between different roots: <" + toPathString()
+        + "> and <" + path.toPathString() + ">");
   }
 
   private int checkCommonElements(TPath path) {
     if (!headElement.equals(path.headElement)) {
       return 0;
     }
-    int i = 0;
+    return commonElementCount(path, 0);
+  }
+
+  private int commonElementCount(TPath path, int start) {
+    int i = start;
     int max = Math.min(count, path.count);
     while (i < max && elements[offset + i].equals(path.elements[path.offset + i])) {
       i++;
